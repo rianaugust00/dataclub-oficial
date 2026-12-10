@@ -1,0 +1,36 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { createPublicClient } from '@/lib/supabase/public'
+import { UUID_PATTERN } from '@/lib/research-draft'
+import { isSameOriginRequest } from '@/lib/request-origin'
+
+export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
+  if (!isSameOriginRequest(request.headers, request.url)) return reply({ error: 'Origem não permitida.' }, 403)
+  const { token } = await params
+  if (!UUID_PATTERN.test(token)) return reply({ error: 'Pesquisa não encontrada.' }, 404)
+  if (!request.headers.get('content-type')?.startsWith('application/json')) return reply({ error: 'Formato inválido.' }, 415)
+  const reader = request.body?.getReader()
+  if (!reader) return reply({ error: 'Respostas inválidas.' }, 400)
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > 100000) { await reader.cancel(); return reply({ error: 'As respostas ultrapassam o tamanho permitido.' }, 413) }
+      chunks.push(value)
+    }
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    if (!body || typeof body.submission !== 'string' || !UUID_PATTERN.test(body.submission) || !body.answers || typeof body.answers !== 'object' || Array.isArray(body.answers)) return reply({ error: 'Respostas inválidas.' }, 400)
+    const { data, error } = await createPublicClient().rpc('submit_response', { p_token: token, p_submission: body.submission, p_answers: body.answers })
+    if (error) {
+      if (error.message.includes('unavailable')) return reply({ error: 'Esta pesquisa não está recebendo respostas. Ela pode ainda não ter começado ou já ter sido encerrada.' }, 409)
+      if (error.message.includes('invalid_answers') || error.message.includes('required_answer')) return reply({ error: 'Confira as perguntas obrigatórias e as alternativas selecionadas.' }, 400)
+      return reply({ error: 'Não foi possível registrar sua resposta. Tente novamente.' }, 503)
+    }
+    return reply({ receipt: data })
+  } catch (error) {
+    return reply({ error: error instanceof SyntaxError ? 'Respostas inválidas.' : 'Não foi possível conectar. Tente novamente.' }, error instanceof SyntaxError ? 400 : 503)
+  }
+}

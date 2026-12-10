@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# next.js
+.next/
+out/
+
+# env files
+.env
+.env.local
+.env.production.local
+
+# misc
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+next-env.d.ts
+
+# claude code
+.claude/
+.impeccable/
+
+# agents
+.agents/
+
+# old files
+_old/
+script.old.js
+styles.old.css
+split.ps1
+css/misc-15.css

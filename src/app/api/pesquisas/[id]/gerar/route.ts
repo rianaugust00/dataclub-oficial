@@ -1,0 +1,33 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+import { UUID_PATTERN } from '@/lib/research-draft'
+import { briefIssues, parseBrief } from '@/lib/questionnaire'
+import { generateQuestionnaire } from '@/lib/questionnaire-ai'
+import { isSameOriginRequest } from '@/lib/request-origin'
+
+export const runtime = 'nodejs'
+export const maxDuration = 60
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } })
+  if (!isSameOriginRequest(request.headers, request.url)) return reply({ error: 'Origem não permitida.' }, 403)
+  const { id } = await params
+  if (!UUID_PATTERN.test(id)) return reply({ error: 'Pesquisa inválida.' }, 400)
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return reply({ error: 'Entre na sua conta para gerar o questionário.' }, 401)
+  const { data, error } = await supabase.from('pesquisas').select('*').eq('id', id).eq('user_id', user.id).maybeSingle()
+  if (error) return reply({ error: 'Não foi possível carregar sua pesquisa.' }, 503)
+  if (!data) return reply({ error: 'Pesquisa não encontrada.' }, 404)
+  if (data.published_at) return reply({ error: 'Esta pesquisa já foi publicada. Crie uma cópia para gerar novas perguntas.' }, 409)
+  const brief = parseBrief({ name: data.nome, company: data.empresa, audience: data.publico, region: data.regiao, target: data.meta_respostas, context: data.contexto, decisions: data.decisoes })
+  if (!brief || briefIssues(brief, data.objetivo).length) return reply({ error: 'Salve o nome, o objetivo e o público da pesquisa antes de gerar.' }, 400)
+  if (!process.env.OPENAI_API_KEY) return reply({ error: 'A geração por IA ainda não está habilitada. Você pode usar o modelo inicial e editar as perguntas.' }, 503)
+  const { error: limitError } = await supabase.from('research_ai_requests').insert({ user_id: user.id })
+  if (limitError) return reply({ error: limitError.code === 'P0001' ? 'Você atingiu o limite de 10 gerações por hora. Tente novamente mais tarde.' : 'A geração está temporariamente indisponível.' }, limitError.code === 'P0001' ? 429 : 503)
+  try {
+    const questions = await generateQuestionnaire(brief, data.tipo, data.objetivo)
+    return reply({ questions })
+  } catch {
+    return reply({ error: 'Não foi possível gerar agora. Suas perguntas atuais foram preservadas. Tente novamente ou use o modelo inicial.' }, 502)
+  }
+}

@@ -1,0 +1,255 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { RESEARCH_TYPES, createDraftId, parseDraft } from '@/lib/research-draft'
+import { briefIssues, BRIEF_LIMITS, moveQuestion, parseBrief, parseQuestions, questionnaireErrors, reviewQuestionnaire, starterQuestions, type Brief, type Question, type Workspace } from '@/lib/questionnaire'
+import { saveWorkspace } from '../workspace-actions'
+import QuestionCard from './question-card'
+import QuestionnairePreview from './questionnaire-preview'
+import Configuration from './research-configuration'
+import { configurationIssues, EMPTY_CONFIGURATION, parseConfiguration } from '@/lib/research-configuration'
+import ui from '@/components/forms.module.css'
+import css from './workspace.module.css'
+
+export default function ResearchEditor({ initial, userId, aiAvailable, configurationAvailable, publicationAvailable }: { initial: Workspace; userId: string; aiAvailable: boolean; configurationAvailable: boolean; publicationAvailable: boolean }) {
+  const router = useRouter()
+  const [draft, setDraft] = useState(initial)
+  const [ready, setReady] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [transitioning, setTransitioning] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [localError, setLocalError] = useState(false)
+  const [backup, setBackup] = useState<Workspace | null>(null)
+  const [conflict, setConflict] = useState(false)
+  const [undo, setUndo] = useState<Question[] | null>(null)
+  const [previewKey, setPreviewKey] = useState(0)
+  const preview = useRef<HTMLDialogElement>(null)
+  const current = useRef(draft)
+  const lastSaved = useRef(JSON.stringify(initial))
+  const savingRef = useRef(false)
+  const recovered = useRef(false)
+  const storageKey = 'dataclub-workspace:' + userId + ':' + initial.id
+  current.current = draft
+  const dirty = JSON.stringify(draft) !== lastSaved.current
+
+  useEffect(() => {
+    // Server-action revalidation can refresh `initial` during a save. Recover only on entry.
+    if (recovered.current) return
+    recovered.current = true
+    try {
+      const candidate = JSON.parse(localStorage.getItem(storageKey) || 'null') as Workspace | null
+      if (candidate && candidate.configuration === undefined) candidate.configuration = { ...EMPTY_CONFIGURATION }
+      if (candidate && candidate.id === initial.id && parseDraft(candidate) && parseBrief(candidate.brief) && parseQuestions(candidate.questions)
+        && parseConfiguration(candidate.configuration) && Number.isSafeInteger(candidate.revision) && candidate.revision >= 0
+        && ['rascunho', 'questionario', ...(configurationAvailable ? ['configuracao'] : [])].includes(candidate.step)) {
+        if (candidate.revision === initial.revision) {
+          if (JSON.stringify(candidate) !== JSON.stringify(initial)) {
+            setDraft(candidate); setNotice('Recuperamos as alterações que estavam neste navegador.')
+          }
+        } else if (JSON.stringify(candidate) !== JSON.stringify(initial)) {
+          setBackup(candidate)
+          setNotice('Existe uma cópia local de outra versão. Você pode baixá-la antes de continuar.')
+        }
+      }
+    } catch { setLocalError(true) }
+    setReady(true)
+  }, [initial, storageKey, configurationAvailable])
+
+  useEffect(() => {
+    if (!ready || backup) return
+    try { localStorage.setItem(storageKey, JSON.stringify(draft)); setLocalError(false) } catch { setLocalError(true) }
+  }, [draft, ready, storageKey, backup])
+
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const persist = useCallback(async (snapshot = current.current, finishConfiguration = false): Promise<boolean> => {
+    if (savingRef.current || conflict) return false
+    savingRef.current = true; setSaving(true); setError('')
+    try {
+      const result = await saveWorkspace({ ...snapshot, configuration: configurationAvailable ? snapshot.configuration : undefined }, finishConfiguration)
+      if (result.error || result.revision === undefined) {
+        setError(result.error || 'Não foi possível salvar.'); setConflict(Boolean(result.conflict)); return false
+      }
+      const saved = { ...snapshot, revision: result.revision }
+      lastSaved.current = JSON.stringify(saved)
+      setDraft(previous => ({ ...previous, revision: result.revision! }))
+      return true
+    } catch { setError('Não foi possível conectar. Suas alterações continuam no editor. Tente salvar novamente.'); return false }
+    finally { savingRef.current = false; setSaving(false) }
+  }, [conflict, configurationAvailable])
+
+  useEffect(() => {
+    if (!ready || !dirty || saving || generating || error || conflict || backup || !draft.objective.trim()) return
+    const timer = window.setTimeout(() => { void persist() }, 1200)
+    return () => window.clearTimeout(timer)
+  }, [draft, ready, dirty, saving, generating, error, conflict, backup, persist])
+
+  function change(patch: Partial<Workspace>) {
+    setDraft(previous => ({ ...previous, ...patch }))
+    setNotice('')
+    if (!conflict) setError('')
+  }
+  function brief(key: keyof Brief, value: string | number | null) {
+    change({ brief: { ...draft.brief, [key]: value } })
+  }
+  function questions(value: Question[]) { change({ questions: value }); setNotice('') }
+  function downloadBackup() {
+    const blob = new Blob([JSON.stringify(backup || draft, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'pesquisa-rascunho.json'; anchor.click()
+    URL.revokeObjectURL(url)
+  }
+  async function next() {
+    const issues = briefIssues(draft.brief, draft.objective)
+    if (issues.length) { setError(issues.join(' ')); return }
+    const nextDraft: Workspace = { ...draft, step: 'questionario' }
+    setTransitioning(true)
+    try {
+      if (await persist(nextDraft)) setDraft(previous => ({ ...previous, step: 'questionario' }))
+    } finally { setTransitioning(false) }
+  }
+  async function configure() {
+    if (!configurationAvailable) { setError('A etapa de configuração precisa ser habilitada no banco de dados.'); return }
+    const issues = [...briefIssues(draft.brief, draft.objective), ...questionnaireErrors(draft.questions)]
+    if (issues.length) { setError(issues.join(' ')); return }
+    setTransitioning(true)
+    try {
+      if (await persist({ ...draft, step: 'configuracao' })) {
+        setDraft(previous => ({ ...previous, step: 'configuracao' }))
+        setNotice('Questionário salvo. Agora defina o período e a meta da pesquisa.')
+      }
+    } finally { setTransitioning(false) }
+  }
+  async function finishConfiguration() {
+    const issues = configurationIssues(draft.configuration)
+    if (issues.length) { setError(issues.join(' ')); return }
+    setTransitioning(true)
+    try {
+      if (await persist(current.current, true)) setNotice('Configuração salva na sua conta. Você pode sair e retomar depois. A pesquisa ainda não foi publicada.')
+    } finally { setTransitioning(false) }
+  }
+  async function reviewPublication() {
+    if (!publicationAvailable) { setError('Aplique a migração de publicação e respostas no Supabase para liberar esta etapa.'); return }
+    const issues = [...briefIssues(draft.brief, draft.objective), ...questionnaireErrors(draft.questions), ...configurationIssues(draft.configuration)]
+    if (issues.length) { setError(issues.join(' ')); return }
+    setTransitioning(true)
+    try {
+      if (await persist({ ...current.current, step: 'configuracao' }, true)) {
+        setDraft(previous => ({ ...previous, step: 'configuracao' }))
+        router.push('/pesquisas/' + draft.id + '/publicar')
+      }
+    } finally { setTransitioning(false) }
+  }
+  async function generate() {
+    if (draft.questions.length && !window.confirm('Gerar uma nova versão substituirá as perguntas atuais. Deseja continuar?')) return
+    setGenerating(true); setError(''); setNotice('')
+    try {
+      if (!await persist()) return
+      const response = await fetch('/api/pesquisas/' + draft.id + '/gerar', { method: 'POST' })
+      const body = await response.json()
+      const result = parseQuestions(body.questions)
+      if (!response.ok || !result?.length) { setError(body.error || 'Não foi possível gerar um questionário válido.'); return }
+      setUndo(draft.questions)
+      setDraft(previous => ({ ...previous, questions: result }))
+      setNotice('Questionário gerado por IA. Revise as perguntas antes de usar.')
+    } catch { setError('Não foi possível gerar agora. As perguntas atuais foram preservadas.') }
+    finally { setGenerating(false) }
+  }
+  const issues = questionnaireErrors(draft.questions)
+  const warnings = reviewQuestionnaire(draft.questions)
+  function briefField(key: keyof typeof BRIEF_LIMITS, label: string, multiline = false, required = false) {
+    return <div className={ui.field}>
+      <label className={ui.label} htmlFor={key}>{label}{required ? ' *' : ' (opcional)'}</label>
+      {multiline ? <textarea id={key} className={ui.control} maxLength={BRIEF_LIMITS[key]} rows={3} value={draft.brief[key]} onChange={event => brief(key, event.target.value)} />
+        : <input id={key} className={ui.control} maxLength={BRIEF_LIMITS[key]} value={draft.brief[key]} onChange={event => brief(key, event.target.value)} />}
+    </div>
+  }
+
+  return <div className={ui.editor}>
+    <ol className={css.steps} aria-label="Etapas da pesquisa">
+      <li><button disabled={!ready || generating || saving || conflict} aria-current={draft.step === 'rascunho' ? 'step' : undefined} onClick={() => change({ step: 'rascunho' })}>01 · Objetivo</button></li>
+      <li><button disabled={!ready || generating || saving || conflict || !!briefIssues(draft.brief, draft.objective).length} aria-current={draft.step === 'questionario' ? 'step' : undefined} onClick={next}>02 · Questionário</button></li>
+      <li><button disabled={!ready || !configurationAvailable || generating || saving || conflict} aria-current={draft.step === 'configuracao' ? 'step' : undefined} onClick={configure}>03 · Configuração</button></li>
+      <li><button disabled={!ready || !publicationAvailable || generating || saving || conflict || transitioning} onClick={reviewPublication}>04 · Publicação</button></li>
+    </ol>
+    <header className={ui.editorHeader}>
+      <p className={css.eyebrow}>{draft.step === 'configuracao' ? 'Prepare o próximo passo' : draft.step === 'rascunho' ? 'Conte o que quer descobrir' : 'Suas perguntas, do seu jeito'}</p>
+      <h1 className={ui.title}>{draft.step === 'configuracao' ? 'Configure sua pesquisa' : draft.step === 'rascunho' ? 'Prepare sua pesquisa' : 'Construa seu questionário'}</h1>
+      <p className={ui.description}>{draft.step === 'configuracao' ? 'Defina quando a coleta deve acontecer e quantas pessoas você quer ouvir.' : draft.step === 'rascunho' ? 'Um objetivo claro é o primeiro passo para respostas úteis.' : 'Revise cada pergunta e ajuste o que fizer sentido para seu público.'}</p>
+    </header>
+    <div className={css.toolbar}>
+      <span role="status" className={css.saveStatus}>{saving ? 'Salvando na conta…' : dirty ? 'Alterações pendentes' : 'Tudo salvo na sua conta'}</span>
+      <button className={css.outline} disabled={!ready || saving || generating || conflict || !dirty} onClick={() => void persist()}>Salvar agora</button>
+    </div>
+    {error && <p role="alert" className={ui.feedback + ' ' + ui.error}>{error}</p>}
+    {notice && <p role="status" className={ui.feedback}>{notice}</p>}
+    {!configurationAvailable && <p role="status" className={ui.hint}>O questionário pode ser editado e salvo. Para liberar a configuração, aplique a migração de configuração no Supabase e atualize a página.</p>}
+    {localError && <p role="alert" className={ui.hint}>O navegador não permitiu guardar uma cópia local. Salve na conta antes de sair.</p>}
+    {(backup || conflict) && <div className={css.toolbar}><button className={css.outline} onClick={downloadBackup}>Baixar cópia das alterações</button>{backup && <button className={ui.secondary} onClick={() => { setBackup(null); setNotice('') }}>Continuar com a versão atual</button>}</div>}
+
+    <fieldset className={css.editorFieldset} disabled={!ready || generating || transitioning || conflict}>
+    {draft.step === 'rascunho' ? <div className={ui.card}>
+      <div className={ui.form}>
+        <p className={ui.hint}>Os campos com * são necessários para criar o questionário.</p>
+        {briefField('name', 'Nome da pesquisa', false, true)}
+        <div className={ui.field}><label className={ui.label} htmlFor="type">Tipo de pesquisa</label>
+          <select id="type" className={ui.control} value={draft.type} onChange={event => change({ type: event.target.value })}>{RESEARCH_TYPES.map(type => <option key={type}>{type}</option>)}</select>
+        </div>
+        <div className={ui.field}><label className={ui.label} htmlFor="objective">O que você deseja descobrir? *</label>
+          <textarea id="objective" className={ui.control} maxLength={2000} rows={4} value={draft.objective} onChange={event => change({ objective: event.target.value })} />
+        </div>
+        {briefField('audience', 'Quem deve responder?', false, true)}
+        <div className={css.twoColumns}>{briefField('company', 'Empresa ou projeto')}{briefField('region', 'Região da pesquisa')}</div>
+        <div className={ui.field}><label className={ui.label} htmlFor="target">Meta de respostas (opcional)</label>
+          <input id="target" className={ui.control} type="number" min={1} max={1000000} step={1} value={draft.brief.target ?? ''} onChange={event => brief('target', event.target.value === '' ? null : Number(event.target.value))} />
+        </div>
+        {briefField('context', 'Informações importantes sobre o negócio', true)}
+        {briefField('decisions', 'Quais decisões os resultados vão ajudar a tomar?', true)}
+        <div className={ui.actions}><button type="button" disabled={saving} className={ui.primary} onClick={next}>Salvar e criar questionário →</button></div>
+      </div>
+    </div> : draft.step === 'configuracao' ? <Configuration value={draft.configuration} target={draft.brief.target} name={draft.brief.name} questionCount={draft.questions.length} saving={saving}
+      onChange={configuration => change({ configuration })} onTarget={value => brief('target', value)} onBack={next} onSave={finishConfiguration} onContinue={reviewPublication} publicationAvailable={publicationAvailable} /> : <>
+      <div className={css.toolbar}>
+        <span className={ui.hint}>{draft.questions.length} de 30 perguntas · {draft.questions.filter(q => q.required).length} obrigatórias</span>
+        <button type="button" className={css.outline} disabled={!!issues.length} onClick={() => { setPreviewKey(value => value + 1); preview.current?.showModal() }}>Pré-visualizar pesquisa</button>
+      </div>
+      <div className={ui.card}>
+        <p className={ui.label}>Comece com uma primeira versão</p>
+        <p className={ui.hint}>{aiAvailable ? 'Ao gerar, o objetivo e as informações da pesquisa serão enviados à IA para sugerir perguntas.' : 'A geração por IA ainda não está habilitada. Use o modelo inicial ou crie suas próprias perguntas.'}</p>
+        <div className={css.actions}>
+          <button type="button" className={ui.primary} disabled={!aiAvailable || saving || generating} onClick={generate}>{generating ? 'Criando perguntas…' : 'Gerar questionário com IA'}</button>
+          <button type="button" className={css.outline} onClick={() => {
+            if (draft.questions.length && !window.confirm('Substituir as perguntas atuais pelo modelo inicial?')) return
+            setUndo(draft.questions); questions(starterQuestions(createDraftId)); setNotice('Modelo inicial de satisfação aplicado. Adapte-o ao seu objetivo; este modelo não foi gerado por IA.')
+          }}>Usar modelo de satisfação</button>
+        </div>
+      </div>
+      {undo && <div className={css.toolbar}><span className={ui.hint}>A última alteração na lista pode ser desfeita.</span><button type="button" className={ui.secondary} onClick={() => { questions(undo); setUndo(null) }}>Desfazer</button></div>}
+      {!draft.questions.length && <div className={css.empty}><h2>Vamos fazer as perguntas certas?</h2><p>Use uma sugestão inicial ou adicione a primeira pergunta abaixo.</p></div>}
+      <div className={css.stack}>{draft.questions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} count={draft.questions.length}
+        onChange={value => questions(draft.questions.map(q => q.id === value.id ? value : q))}
+        onMove={offset => questions(moveQuestion(draft.questions, index, offset))}
+        onDuplicate={() => { setUndo(draft.questions); const list = [...draft.questions]; list.splice(index + 1, 0, { ...question, id: createDraftId(), options: [...question.options] }); questions(list) }}
+        onRemove={() => { setUndo(draft.questions); questions(draft.questions.filter(q => q.id !== question.id)) }}
+      />)}</div>
+      <div className={css.toolbar}>
+        <button type="button" className={css.outline} disabled={draft.questions.length >= 30} onClick={() => questions([...draft.questions, { id: createDraftId(), title: '', type: 'single', required: true, options: ['', ''] }])}>+ Adicionar pergunta</button>
+        <button type="button" className={ui.primary} disabled={saving || !configurationAvailable} onClick={configure}>Salvar e continuar →</button>
+      </div>
+      {(issues.length > 0 || warnings.length > 0) && <aside className={css.alerts}><h3>Revisão automática por regras</h3><p>Orientações iniciais; não substituem uma revisão metodológica.</p><ul>{[...issues, ...warnings].map((warning, i) => <li key={i}>{warning}</li>)}</ul></aside>}
+      <p className={ui.note}>As perguntas são salvas automaticamente. Ao continuar, você define o período e a meta da pesquisa.</p>
+    </>}
+    </fieldset>
+    <dialog ref={preview} className={css.previewDialog} aria-labelledby="preview-title">
+      <div className={css.previewHeader}><h2 id="preview-title">Pré-visualização</h2><button type="button" className={css.outline} onClick={() => preview.current?.close()}>Fechar</button></div>
+      <QuestionnairePreview key={previewKey} name={draft.brief.name} questions={draft.questions} />
+    </dialog>
+  </div>
+}

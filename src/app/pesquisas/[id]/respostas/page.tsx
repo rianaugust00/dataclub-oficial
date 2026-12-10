@@ -1,0 +1,79 @@
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
+import { createClient } from '@/lib/supabase/server'
+import { UUID_PATTERN } from '@/lib/research-draft'
+import { parseQuestions, TYPE_LABELS } from '@/lib/questionnaire'
+import { collectionState, COLLECTION_LABELS, formatResearchDate, type ResearchResults, type Answers } from '@/lib/publication'
+import CollectionControls from './collection-controls'
+import ui from '@/components/forms.module.css'
+import css from '../workspace.module.css'
+
+export default async function ResponsesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string }> }) {
+  const { id } = await params
+  if (!UUID_PATTERN.test(id)) notFound()
+  const client = await createClient()
+  const { data: { user } } = await client.auth.getUser()
+  if (!user) redirect('/login')
+  const { data: research, error } = await client.from('pesquisas').select('*').eq('id', id).eq('user_id', user.id).maybeSingle()
+  if (error) return <p role="alert">Não foi possível carregar a pesquisa. Atualize a página.</p>
+  if (!research) notFound()
+  if (!research.published_at) redirect('/pesquisas/' + id)
+  const { data: rawResults, error: resultsError } = await client.rpc('research_results', { p_id: id })
+  if (resultsError || !rawResults) return <p role="alert">Não foi possível carregar as respostas. Atualize a página.</p>
+  const results = rawResults as ResearchResults
+  const rawPage = Number((await searchParams).page || 1)
+  const lastPage = Math.max(1, Math.ceil(results.total / 20))
+  const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(lastPage, rawPage)) : 1
+  const { data: rows, error: responseError } = await client.from('research_responses').select('id,created_at,answers').eq('research_id', id)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).range((page - 1) * 20, page * 20 - 1)
+  const questions = parseQuestions(research.perguntas) || []
+  const state = collectionState(research)
+  const responses = (rows || []) as { id: string; created_at: string; answers: Answers }[]
+  return <div className={ui.editor}>
+    <Link href="/pesquisas" className={css.returnLink}>← Minhas pesquisas</Link>
+    <header className={ui.editorHeader}><p className={css.eyebrow}>Coleta e acompanhamento</p><h1 className={ui.title}>{research.nome}</h1><p className={ui.description}>Respostas da sua pesquisa · {COLLECTION_LABELS[state]}</p></header>
+    {state==='closed' && <div className={css.toolbar}><Link className={ui.primary} href={'/pesquisas/'+id+'/resultados'}>Ver resultados e análise por IA →</Link></div>}
+    <section className={css.configurationSummary} aria-label="Visão geral da coleta">
+      <dl className={css.summaryList}>
+        <div><dt>Respostas recebidas</dt><dd className={css.responseTotal}>{results.total.toLocaleString('pt-BR')}</dd></div>
+        <div><dt>Meta</dt><dd>{research.meta_respostas ?? 'Não definida'}</dd></div>
+        <div><dt>Status</dt><dd>{COLLECTION_LABELS[state]}</dd></div>
+        <div><dt>Início</dt><dd>{formatResearchDate(research.inicio_em || research.published_at)}</dd></div>
+        <div><dt>Encerramento</dt><dd>{formatResearchDate(research.closed_at || research.fim_em)}</dd></div>
+        <div><dt>Horários</dt><dd>Brasília · UTC−03:00</dd></div>
+      </dl>
+      {research.meta_respostas && <div><label htmlFor="response-progress" className={ui.label}>{Math.round(results.total / research.meta_respostas * 100)}% da meta</label><progress id="response-progress" className={css.responseProgress} max={research.meta_respostas} value={Math.min(results.total, research.meta_respostas)} /></div>}
+      <p className={ui.hint}>A coleta respeita o período escolhido, mesmo que a meta seja alcançada antes.</p>
+    </section>
+    <div className={css.stack}><CollectionControls id={id} token={research.public_token} closed={state === 'closed'} /></div>
+    <nav className={css.toolbar} aria-label="Seções das respostas"><a className={css.returnLink} href="#summary">Resumo por pergunta</a><a className={css.returnLink} href="#individual">Respostas individuais</a></nav>
+    {!results.total && <div className={css.empty}><h2>A primeira resposta começa com um convite</h2><p>{state === 'scheduled' ? 'Sua pesquisa está agendada. Compartilhe o link; as respostas serão liberadas no início do período.' : state === 'closed' ? 'Esta pesquisa foi encerrada sem respostas.' : 'Compartilhe o link e use “Atualizar respostas” para acompanhar a participação.'}</p></div>}
+    <section id="summary" className={css.stack} aria-labelledby="summary-heading">
+      <h2 id="summary-heading" className={css.sectionTitle}>Resumo por pergunta</h2>
+      <p className={ui.hint}>Contagens de toda a coleta. Percentuais calculados entre quem respondeu a cada pergunta. Em múltipla escolha, a soma pode ultrapassar 100%.</p>
+      {questions.map((q, i) => {
+        const summary = results.questions[q.id] || { answered: 0, counts: [] }
+        return <article key={q.id} className={css.question}>
+          <h3 className={css.sectionTitle}>{i + 1}. {q.title}</h3><p className={ui.hint}>{TYPE_LABELS[q.type]} · {summary.answered} respostas · {q.required ? 'Obrigatória' : 'Opcional'}</p>
+          {q.type === 'text' ? <p className={ui.hint}>Leia os textos completos em “Respostas individuais” abaixo.</p> : summary.counts.map(item => {
+            const percent = summary.answered ? Math.round(item.count / summary.answered * 100) : 0
+            return <div key={item.label} className={css.answerDistribution}><div><span>{item.label}</span><span>{item.count} · {percent}%</span></div><progress className={css.responseProgress} max={100} value={percent} aria-label={item.label + ': ' + percent + '%'} /></div>
+          })}
+        </article>
+      })}
+    </section>
+    <section id="individual" className={css.stack} aria-labelledby="individual-heading">
+      <h2 id="individual-heading" className={css.sectionTitle}>Respostas individuais</h2>
+      <p className={ui.hint}>Mais recentes primeiro · até 20 por página. A pesquisa não exige identificação do participante.</p>
+      {responseError ? <p role="alert">Não foi possível carregar esta página de respostas.</p> : responses.map((response, index) => <details key={response.id} className={css.responseDetail}>
+        <summary>Resposta {results.total - (page - 1) * 20 - index} · {formatResearchDate(response.created_at)}</summary>
+        <dl>{questions.map(q => <div key={q.id}><dt>{q.title}</dt><dd>{Array.isArray(response.answers[q.id]) ? (response.answers[q.id] as string[]).join('; ') : response.answers[q.id] ?? 'Não respondida'}</dd></div>)}</dl>
+      </details>)}
+      <nav className={css.toolbar} aria-label="Páginas de respostas">
+        {page > 1 && <Link className={css.outline} href={'?page=' + (page - 1) + '#individual'}>← Anteriores</Link>}
+        <span className={ui.hint}>Página {page} de {lastPage}</span>
+        {page < lastPage && <Link className={css.outline} href={'?page=' + (page + 1) + '#individual'}>Próximas →</Link>}
+      </nav>
+    </section>
+  </div>
+}

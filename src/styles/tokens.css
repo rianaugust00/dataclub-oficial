@@ -1,0 +1,91 @@
+/*
+ * DataClub — Design Tokens
+ * Fonte da verdade: DESIGN.md
+ * Consumido por globals.css (@theme) e pelas primitivas em components/ui/.
+ *
+ * Doutrina: "The Instrument Panel" — profundidade vem da escala tonal (abyssal → mid → light),
+ * Cryo Cyan é a única voz de acento (≤10% da tela), glow só em estado.
+ */
+
+:root {
+  /* ── Colors ────────────────────────────────────────────── */
+  --color-abyssal-navy: #0a0f1e;      /* background absoluto */
+  --color-navy-mid: #111827;          /* camada base de superfícies */
+  --color-navy-light: #0d1f3c;        /* superfície elevada/destaque */
+  --color-cryo-cyan: #00d4ff;         /* única voz de acento */
+  --color-signal-blue: #0066ff;       /* parceiro do ciano em gradientes de CTA */
+  --color-warm-amber: #f5a623;        /* sinal de atenção isolado */
+  --color-gray-light: #c8d4e8;        /* texto de body sobre navy */
+  --color-gray-mid: #7a8fa8;          /* texto secundário, labels de eixo */
+  --color-base: #ffffff;              /* texto primário sobre navy */
+  --color-positive: #38ef7d;          /* variação positiva em dados */
+  --color-negative: #ff6b6b;          /* variação negativa em dados */
+  --color-brand-whatsapp: #25d366;    /* canal WhatsApp */
+
+  /* Alpha tokens para superfícies/bordas (tonal layering) */
+  --surface-hairline: rgba(255, 255, 255, 0.06);   /* borda fina de repouso */
+  --surface-hairline-strong: rgba(255, 255, 255, 0.12); /* borda de hover/outline */
+  --surface-raised: rgba(255, 255, 255, 0.04);     /* bg sutil de chip/row */
+  --surface-input: rgba(0, 0, 0, 0.2);             /* bg de input */
+  --accent-soft: rgba(0, 212, 255, 0.08);          /* bg de accent em hover/active */
+  --accent-hairline: rgba(0, 212, 255, 0.25);      /* borda de accent */
+  --accent-glow: 0 0 0 3px rgba(0, 212, 255, 0.15); /* ring de focus */
+
+  /* ── Typography ────────────────────────────────────────── */
+  /* As famílias vêm de next/font (layout.tsx) como --font-heading / --font-body */
+  --font-display: var(--font-heading), sans-serif;
+  --font-headline: var(--font-heading), sans-serif;
+  --font-ui: var(--font-body), sans-serif;
+
+  /* Escala tipográfica (do DESIGN.md) */
+  --text-display: clamp(2.75rem, 7vw, 5rem);     /* Syne 700 — hero, 1 por página */
+  --text-headline: clamp(1.75rem, 3vw, 2.5rem);  /* Syne 600 — títulos de seção */
+  --text-title: 1.25rem;                          /* Syne 600 — título de card/coluna */
+  --text-body: 1rem;                              /* DM Sans 300 — prosa */
+  --text-label: 13px;                             /* DM Sans 600 — marcações */
+
+  --leading-display: 1.05;
+  --leading-headline: 1.15;
+  --leading-title: 1.3;
+  --leading-body: 1.6;
+
+  --tracking-display: -0.02em;
+  --tracking-headline: -0.02em;
+  --tracking-label: 0.125em;      /* uppercase labels */
+
+  --weight-body: 300;             /* body é 300 por defeito (The 300 Body Rule) */
+  --weight-data: 600;             /* número/KPI/label — lido como dado */
+  --weight-title: 600;
+  --weight-headline: 600;
+  --weight-display: 700;
+
+  /* ── Spacing ───────────────────────────────────────────── */
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-section: 80px;
+
+  /* ── Rounded ───────────────────────────────────────────── */
+  --radius-sm: 4px;
+  --radius-md: 8px;    /* cards/inputs — cantos closedos comunicam precisão */
+  --radius-lg: 10px;   /* botões */
+  --radius-pill: 100px;
+
+  /* ── Motion ────────────────────────────────────────────── */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 0.2s;
+  --duration-base: 0.3s;
+  --lift-hover: translateY(-2px); /* feedback tátil padrão */
+
+  /* ── z-index scale ─────────────────────────────────────── */
+  --z-base: 0;
+  --z-nav: 100;
+  --z-sticky: 110;
+  --z-fab: 90;
+  --z-modal-backdrop: 200;
+  --z-modal: 210;
+  --z-skip: 1000;
+}

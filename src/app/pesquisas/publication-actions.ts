@@ -1,0 +1,40 @@
+"use server";
+import { revalidatePath } from 'next/cache'
+import { createClient } from '@/lib/supabase/server'
+import { UUID_PATTERN } from '@/lib/research-draft'
+import { publicationError } from '@/lib/publication'
+
+export async function publishResearch(id: string, revision: number, confirmed: boolean) {
+  if (!UUID_PATTERN.test(id) || !Number.isSafeInteger(revision) || revision < 0 || confirmed !== true) return { error: 'Revise a pesquisa e confirme o bloqueio de edição.' }
+  const client = await createClient()
+  const { data: { user } } = await client.auth.getUser()
+  if (!user) return { error: 'Entre na sua conta para publicar.' }
+  const { data, error } = await client.rpc('publish_research', { p_id: id, p_revision: revision })
+  if (error) return { error: publicationError(error.message) }
+  revalidatePath('/pesquisas')
+  revalidatePath('/pesquisas/' + id)
+  return { token: data as string }
+}
+
+export async function closeResearch(id: string) {
+  if (!UUID_PATTERN.test(id)) return { error: 'Pesquisa inválida.' }
+  const client = await createClient()
+  const { data: { user } } = await client.auth.getUser()
+  if (!user) return { error: 'Entre na sua conta para encerrar.' }
+  const { error } = await client.rpc('close_research', { p_id: id })
+  if (error) return { error: publicationError(error.message) }
+  revalidatePath('/pesquisas')
+  revalidatePath('/pesquisas/' + id)
+  return { success: true }
+}
+
+export async function duplicateResearch(id: string, newId: string) {
+  if (!UUID_PATTERN.test(id) || !UUID_PATTERN.test(newId) || id === newId) return { error: 'Pesquisa inválida.' }
+  const client = await createClient()
+  const { data: { user } } = await client.auth.getUser()
+  if (!user) return { error: 'Entre na sua conta para duplicar.' }
+  const { data, error } = await client.rpc('duplicate_research', { p_id: id, p_new_id: newId })
+  if (error) return { error: publicationError(error.message) }
+  revalidatePath('/pesquisas')
+  return { id: data as string }
+}
