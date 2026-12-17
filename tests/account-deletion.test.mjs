@@ -108,3 +108,32 @@ test('AI usage rows record type, model and tokens for their owner only, and keep
   await role('anon')
   await assert.rejects(db.query('select * from public.usos_ia'), denied('42501'))
 })
+
+test('excluir_conta removes only the caller account, requires the confirmation phrase and is closed to anonymous callers', async () => {
+  const ctx = await database()
+  const { db, role } = ctx
+  const [owner, other] = [randomUUID(), randomUUID()]
+  await db.query('insert into auth.users values($1),($2)', [owner, other])
+  const active = await publishedResearch(ctx, owner, { closed: false })
+  const otherResearch = await publishedResearch(ctx, other, { closed: false })
+
+  await role('anon')
+  await assert.rejects(db.query("select public.excluir_conta('excluir minha conta')"), denied('42501'), 'anonymous cannot call it')
+  await assert.rejects(db.query("select dataclub_private.excluir_conta('excluir minha conta')"), denied('42501'))
+
+  await role('authenticated', owner)
+  for (const phrase of [null, '', 'EXCLUIR', 'excluir minha conta ']) {
+    await assert.rejects(db.query('select public.excluir_conta($1)', [phrase]), error => error.message === 'confirmation_required')
+  }
+  await db.exec('reset role')
+  assert.equal(await count(db, 'pesquisas', 'where usuario_id=$1', [owner]), 1, 'nothing removed without the phrase')
+
+  await role('authenticated', owner)
+  await db.query("select public.excluir_conta('excluir minha conta')")
+  await db.exec('reset role')
+  assert.equal(Number((await db.query('select count(*)::int as n from auth.users where id=$1', [owner])).rows[0].n), 0)
+  assert.equal(await count(db, 'pesquisas', 'where id=$1', [active]), 0, 'running collection removed with the account')
+  assert.equal(await count(db, 'respostas_pesquisa', 'where pesquisa_id=$1', [active]), 0)
+  assert.equal(Number((await db.query('select count(*)::int as n from auth.users where id=$1', [other])).rows[0].n), 1, 'other accounts untouched')
+  assert.equal(await count(db, 'respostas_pesquisa', 'where pesquisa_id=$1', [otherResearch]), 3)
+})

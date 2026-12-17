@@ -58,5 +58,6 @@ export default function ResponseForm({ token, questions }: { token: string; ques
     <fieldset className={css.editorFieldset} disabled={pending}><div className={css.stack}><SurveyFields questions={questions} /></div></fieldset>
     {error && <p role="alert" className={ui.feedback + ' ' + ui.error}>{error}</p>}
     <button type="submit" className={ui.primary} disabled={pending || !submission}>{pending ? 'Enviando respostas…' : 'Enviar respostas'}</button>
+    <p className={ui.hint}>Suas respostas vão para quem criou esta pesquisa. Não escreva senhas nem dados de cartão. <a className={ui.alternate} href="/privacidade" target="_blank">Política de privacidade</a></p>
   </form>
 }

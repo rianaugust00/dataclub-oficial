@@ -83,6 +83,7 @@ export default function AuthForm({ mode, next, confirmationError = false }: {
             {signup && <p id="password-help" className={ui.hint}>Use pelo menos 8 caracteres.</p>}</div>
           {error && <p role="alert" className={ui.feedback + ' ' + ui.error}>{error}</p>}
           {message && <p role="status" className={ui.feedback + ' ' + ui.success}>{message}</p>}
+          {signup && <p className={ui.hint}>Ao criar a conta, você concorda com os <Link className={ui.alternate} href="/termos" target="_blank">Termos de uso</Link> e a <Link className={ui.alternate} href="/privacidade" target="_blank">Política de privacidade</Link>.</p>}
           <button disabled={pending} className={ui.primary}>{pending ? 'Aguarde…' : signup ? 'Criar conta e continuar' : 'Entrar e continuar'}</button>
         </form>
         <div className={ui.links}>

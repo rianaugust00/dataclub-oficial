@@ -13,11 +13,13 @@ Lista para colocar o DataClub no ar. Marcado com **[você]** o que só pode ser 
 - Erros: o usuário vê só mensagens em português e, nas telas de erro, um código de referência. O detalhe técnico vai para o log do servidor (Vercel → Logs) como uma linha JSON com `scope`, sem respostas, textos de pesquisa, e-mails nem tokens (`src/lib/errors.ts`).
 - `npm audit` sem vulnerabilidades: o PostCSS interno do Next 15 é forçado para a versão corrigida (`overrides` no `package.json`).
 - Páginas de pesquisa pública não são indexadas (`noindex`).
+- Exclusão da própria conta em **Minha conta** (`/pesquisas/conta`), por uma função do banco: não precisa da chave `sb_secret_...`.
+- Páginas `/privacidade` e `/termos`, com links no rodapé, no cadastro e no formulário público.
 
 ## 1. Antes do deploy
 
 1. **[você]** Criar o repositório no GitHub e enviar o código (`git remote add origin ...` e `git push -u origin main`). O projeto ainda não tem remoto.
-2. **[você]** Aplicar a migração 7 no Supabase (SQL Editor, colando `supabase/migrations/20261217000100_limite_de_respostas.sql`). Sem ela, o limite de respostas não existe no banco.
+2. **[você]** Aplicar as migrações 7 e 8 no Supabase (SQL Editor, colando `supabase/migrations/20261217000100_limite_de_respostas.sql` e depois `20261217120000_exclusao_conta.sql`). Sem a 7, o limite de respostas não existe no banco; sem a 8, "Minha conta → Excluir conta" mostra erro.
 3. **[você]** Apagar os dados de teste: a conta `teste.dataclub@example.com` (Authentication → Users) e suas pesquisas.
 
 ## 2. Variáveis de ambiente na Vercel
@@ -52,8 +54,8 @@ Nunca coloque a chave `sb_secret_...` (service role) na Vercel: o app não a usa
 | Estilos inline permitidos no CSP (`style-src 'unsafe-inline'`) | O React e o `next/font` usam atributos `style`; estilo não executa código | Se o CSS passar a vir de terceiros |
 | `overrides` do PostCSS no `package.json` | Corrige o alerta sem migrar de versão maior | Remover ao migrar para o Next 16 |
 | A coleta é limitada por pesquisa, não por IP | O banco não enxerga o IP. Um limite por IP é feito no firewall da Vercel | Se houver abuso: regra de *rate limit* no Vercel Firewall para `/api/public/*` |
-| Sem tela de exclusão de conta | O banco já apaga tudo em cascata; falta o passo no servidor com a chave de serviço | Antes de divulgar amplamente (LGPD) |
-| Sem política de privacidade e termos de uso | Texto jurídico precisa de revisão | **Antes de divulgar o link**: o app coleta e-mails e respostas, e envia conteúdo à Anthropic |
+| Política de privacidade e termos são **rascunho** | Escritos a partir do que o app faz, com campos `[A PREENCHER]` (razão social, CNPJ, encarregado, região do Supabase, provedor de e-mail, preços, foro) | **Antes de divulgar o link**: revisão jurídica, preencher os campos e trocar `LEGAL_DRAFT` para `false` em `src/app/(legal)/layout.tsx` |
+| Exclusão de conta não pede a senha de novo | A frase de confirmação é conferida no servidor e no banco; quem tem a sessão aberta consegue excluir | Se houver risco de sessão compartilhada: reautenticação do Supabase antes de excluir |
 
 ## 6. Conferir depois do deploy
 

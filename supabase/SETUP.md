@@ -15,6 +15,7 @@ No SQL Editor do projeto Supabase, execute **as 7 migrações, uma por vez e nes
 | 5 | `20261005192340_exclusao_pesquisa.sql` | Exclusão de pesquisa (só depois de encerrada) |
 | 6 | `20261005195916_analise_resultados.sql` | Tabela `analises_pesquisa` e as funções da análise por IA |
 | 7 | `20261217000100_limite_de_respostas.sql` | Proteção da coleta pública: no máximo 120 respostas por minuto e 10.000 por pesquisa |
+| 8 | `20261217120000_exclusao_conta.sql` | Exclusão da própria conta (LGPD): `excluir_conta` apaga só a conta de quem chama, com frase de confirmação, e leva tudo junto em cascata |
 
 Execute em um projeto **vazio**. As migrações 1 a 6 descrevem o estado final do banco e não são incrementais sobre versões anteriores com nomes em inglês. A 7 é incremental: em um projeto que já tem as 6 primeiras, basta rodar só ela. Não use um projeto que já recebeu as migrações com os nomes antigos em inglês (`research_responses`, `publish_research`...): crie outro ou apague as tabelas e funções antes.
 

@@ -403,6 +403,8 @@ export default function LandingClient() {
         {navItems.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}
         <li><Link href="/login">Entrar</Link></li>
         <li><a href="mailto:contato@dataclub.com.br">Contato</a></li>
+        <li><Link href="/privacidade">Privacidade</Link></li>
+        <li><Link href="/termos">Termos de uso</Link></li>
       </ul>
       <p className={s.copy}>© {new Date().getFullYear()} DataClub. Dados que viram decisões.</p>
     </footer>
