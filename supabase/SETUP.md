@@ -4,7 +4,7 @@ As variáveis públicas estão em `.env.local` (ignorado pelo Git). Reinicie o N
 
 ## 1. Criar o banco
 
-No SQL Editor do projeto Supabase, execute **as 6 migrações, uma por vez e nesta ordem** (a ordem do nome do arquivo):
+No SQL Editor do projeto Supabase, execute **as 7 migrações, uma por vez e nesta ordem** (a ordem do nome do arquivo):
 
 | # | Arquivo | O que cria |
 |---|---|---|
@@ -14,8 +14,9 @@ No SQL Editor do projeto Supabase, execute **as 6 migrações, uma por vez e nes
 | 4 | `20261005182742_publicacao_e_respostas.sql` | Publicação, link público, `respostas_pesquisa` e as funções de coleta |
 | 5 | `20261005192340_exclusao_pesquisa.sql` | Exclusão de pesquisa (só depois de encerrada) |
 | 6 | `20261005195916_analise_resultados.sql` | Tabela `analises_pesquisa` e as funções da análise por IA |
+| 7 | `20261217000100_limite_de_respostas.sql` | Proteção da coleta pública: no máximo 120 respostas por minuto e 10.000 por pesquisa |
 
-Execute em um projeto **vazio**. As migrações descrevem o estado final do banco e não são incrementais sobre versões anteriores. Não use um projeto que já recebeu as migrações com os nomes antigos em inglês (`research_responses`, `publish_research`...): crie outro ou apague as tabelas e funções antes.
+Execute em um projeto **vazio**. As migrações 1 a 6 descrevem o estado final do banco e não são incrementais sobre versões anteriores com nomes em inglês. A 7 é incremental: em um projeto que já tem as 6 primeiras, basta rodar só ela. Não use um projeto que já recebeu as migrações com os nomes antigos em inglês (`research_responses`, `publish_research`...): crie outro ou apague as tabelas e funções antes.
 
 Depois de aplicar, rode os Security Advisors (painel do Supabase, ou `supabase db advisors` na CLI) e corrija qualquer alerta.
 

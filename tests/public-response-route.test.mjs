@@ -55,3 +55,12 @@ test('submission errors distinguish closed collection, invalid answers and tempo
     assert.equal((await response.text()).includes('internal database detail'),false)
   }
 })
+test('throttling and the response cap are reported with their own status and never leak internals', async () => {
+  const limited = await harness({data:null,error:{message:'rate_limited'}}).post(request(),params)
+  assert.equal(limited.status,429)
+  assert.equal(limited.headers.get('retry-after'),'30')
+  assert.equal(limited.headers.get('cache-control'),'no-store')
+  const capped = await harness({data:null,error:{message:'response_limit'}}).post(request(),params)
+  assert.equal(capped.status,409)
+  assert.match((await capped.json()).error,/limite de respostas/)
+})

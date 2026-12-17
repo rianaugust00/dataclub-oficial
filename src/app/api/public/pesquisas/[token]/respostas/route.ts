@@ -27,6 +27,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (error) {
       if (error.message.includes('unavailable')) return reply({ error: 'Esta pesquisa não está recebendo respostas. Ela pode ainda não ter começado ou já ter sido encerrada.' }, 409)
       if (error.message.includes('invalid_answers') || error.message.includes('required_answer')) return reply({ error: 'Confira as perguntas obrigatórias e as alternativas selecionadas.' }, 400)
+      if (error.message.includes('rate_limited')) return NextResponse.json({ error: 'Muitas respostas em pouco tempo. Aguarde alguns instantes e envie de novo.' }, { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } })
+      if (error.message.includes('response_limit')) return reply({ error: 'Esta pesquisa atingiu o limite de respostas e não aceita novos envios.' }, 409)
       return reply({ error: 'Não foi possível registrar sua resposta. Tente novamente.' }, 503)
     }
     return reply({ receipt: data })
