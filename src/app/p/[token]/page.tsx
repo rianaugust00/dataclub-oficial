@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { createPublicClient } from '@/lib/supabase/public'
 import { UUID_PATTERN } from '@/lib/research-draft'
+import { logServerError } from '@/lib/errors'
 import { formatResearchDate, type PublicResearch } from '@/lib/publication'
 import Logo from '@/components/logo'
 import ResponseForm from './response-form'
@@ -13,6 +14,7 @@ export default async function PublicSurvey({ params }: { params: Promise<{ token
   const { token } = await params
   if (!UUID_PATTERN.test(token)) notFound()
   const { data, error } = await createPublicClient().rpc('pesquisa_publica', { p_token: token })
+  if (error) logServerError('pagina.publica', error)
   if (error) return <main className={ui.authPage}><p role="alert">Não foi possível carregar a pesquisa. Atualize a página em alguns instantes.</p></main>
   if (!data) notFound()
   const research = data as PublicResearch

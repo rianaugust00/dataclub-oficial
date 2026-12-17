@@ -1,4 +1,5 @@
 import type { Question } from './questionnaire'
+import { dbErrorCode, type ErrorLike } from './errors'
 
 export type Answers = Record<string, string | number | string[]>
 export type ResearchResults = { total: number; questions: Record<string, { answered: number; counts: { label: string; count: number }[] }> }
@@ -31,10 +32,13 @@ export function answerIssues(questions: Question[], answers: Answers): string[] 
   return issues
 }
 
-export function publicationError(message: string): string {
-  if (message.includes('stale_revision')) return 'A pesquisa mudou desde a revisão. Atualize a página e confira novamente antes de publicar.'
-  if (message.includes('invalid_publication')) return 'Confira as perguntas, o público e o período. As datas precisam estar no futuro.'
-  if (message.includes('published_locked')) return 'Esta pesquisa já foi publicada e não pode ser editada.'
-  if (message.includes('not_authorized')) return 'Não foi possível acessar esta pesquisa. Entre novamente na sua conta.'
-  return 'Não foi possível concluir agora. Tente novamente.'
+// Retorna null quando o erro não é uma regra conhecida: quem chama registra o erro e mostra a mensagem genérica.
+export function publicationError(error: ErrorLike): string | null {
+  switch (dbErrorCode(error)) {
+    case 'stale_revision': return 'A pesquisa mudou desde a revisão. Atualize a página e confira novamente antes de publicar.'
+    case 'invalid_publication': return 'Confira as perguntas, o público e o período. As datas precisam estar no futuro.'
+    case 'published_locked': return 'Esta pesquisa já foi publicada e não pode ser editada.'
+    case 'not_authorized': return 'Não foi possível acessar esta pesquisa. Entre novamente na sua conta.'
+    default: return null
+  }
 }

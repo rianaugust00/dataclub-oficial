@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { UUID_PATTERN } from '@/lib/research-draft'
+import { logServerError } from '@/lib/errors'
 import ResearchEditor from './research-editor'
 import { claudeConfigured } from '@/lib/claude'
 import { EMPTY_BRIEF, parseQuestions } from '@/lib/questionnaire'
@@ -14,10 +15,12 @@ export default async function ResearchDetail({ params }: { params: Promise<{ id:
   if (!UUID_PATTERN.test(id)) notFound()
   const { data, error } = await supabase.from('pesquisas').select('*')
     .eq('id', id).eq('usuario_id', user.id).maybeSingle()
+  if (error) logServerError('pagina.editor', error, { pesquisa: id })
   if (error) return <p role="alert">Não foi possível carregar a pesquisa. Atualize a página para tentar novamente.</p>
   if (!data) notFound()
   if (data.publicada_em) redirect('/pesquisas/' + id + '/respostas')
-  if (data.revisao === undefined) return <p role="alert">A atualização do editor ainda precisa ser aplicada ao banco de dados. Seu rascunho está preservado. Execute a migração de preparação e questionário e atualize esta página.</p>
+  if (data.revisao === undefined || data.token_publico === undefined || data.inicio_modo === undefined) logServerError('pagina.editor.esquema', 'colunas ausentes: migração não aplicada', { pesquisa: id })
+  if (data.revisao === undefined) return <p role="alert">Esta função está temporariamente indisponível. Seu rascunho está preservado; tente novamente mais tarde.</p>
   return <ResearchEditor key={user.id + ':' + data.id} userId={user.id} publicationAvailable={data.token_publico !== undefined} configurationAvailable={data.inicio_modo !== undefined} aiAvailable={claudeConfigured()} initial={{
     id: data.id, type: data.tipo, objective: data.objetivo, revision: data.revisao,
     step: data.status === 'configuracao' ? 'configuracao' : data.status === 'questionario' ? 'questionario' : 'rascunho',

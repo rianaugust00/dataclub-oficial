@@ -156,7 +156,7 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     } finally { setTransitioning(false) }
   }
   async function reviewPublication() {
-    if (!publicationAvailable) { setError('Aplique a migração de publicação e respostas no Supabase para liberar esta etapa.'); return }
+    if (!publicationAvailable) { setError('Esta etapa está temporariamente indisponível. Tente novamente mais tarde.'); return }
     const issues = [...briefIssues(draft.brief, draft.objective), ...questionnaireErrors(draft.questions)]
     if (issues.length) { setError(issues.join(' ')); return }
     // Vindo de outra etapa sem período definido, leva a pessoa à configuração (já com a sugestão de encerramento).
@@ -241,7 +241,7 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     </div>
     {error && <p role="alert" className={ui.feedback + ' ' + ui.error}>{error}</p>}
     {notice && <p role="status" className={ui.feedback}>{notice}</p>}
-    {!configurationAvailable && <p role="status" className={ui.hint}>O questionário pode ser editado e salvo. Para liberar a configuração, aplique a migração de configuração no Supabase e atualize a página.</p>}
+    {!configurationAvailable && <p role="status" className={ui.hint}>O questionário pode ser editado e salvo. A configuração está temporariamente indisponível; tente novamente mais tarde.</p>}
     {localError && <p role="alert" className={ui.hint}>O navegador não permitiu guardar uma cópia local. Salve na conta antes de sair.</p>}
     {(backup || conflict) && <div className={css.toolbar}><button className={css.outline} onClick={downloadBackup}>Baixar cópia das alterações</button>{backup && <button className={ui.secondary} onClick={() => { setBackup(null); setNotice('') }}>Continuar com a versão atual</button>}</div>}
 

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { UUID_PATTERN } from '@/lib/research-draft'
+import { logServerError } from '@/lib/errors'
 import { parseQuestions, TYPE_LABELS } from '@/lib/questionnaire'
 import { collectionState, COLLECTION_LABELS, formatResearchDate, type ResearchResults, type Answers } from '@/lib/publication'
 import CollectionControls from './collection-controls'
@@ -15,10 +16,12 @@ export default async function ResponsesPage({ params, searchParams }: { params: 
   const { data: { user } } = await client.auth.getUser()
   if (!user) redirect('/login')
   const { data: research, error } = await client.from('pesquisas').select('*').eq('id', id).eq('usuario_id', user.id).maybeSingle()
+  if (error) logServerError('pagina.respostas', error, { pesquisa: id })
   if (error) return <p role="alert">Não foi possível carregar a pesquisa. Atualize a página.</p>
   if (!research) notFound()
   if (!research.publicada_em) redirect('/pesquisas/' + id)
   const { data: rawResults, error: resultsError } = await client.rpc('resultados_pesquisa', { p_id: id })
+  if (resultsError) logServerError('pagina.respostas.totais', resultsError, { pesquisa: id })
   if (resultsError || !rawResults) return <p role="alert">Não foi possível carregar as respostas. Atualize a página.</p>
   const results = rawResults as ResearchResults
   const rawPage = Number((await searchParams).page || 1)
@@ -26,6 +29,7 @@ export default async function ResponsesPage({ params, searchParams }: { params: 
   const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(lastPage, rawPage)) : 1
   const { data: rows, error: responseError } = await client.from('respostas_pesquisa').select('id,criado_em,answers:respostas').eq('pesquisa_id', id)
     .order('criado_em', { ascending: false }).order('id', { ascending: false }).range((page - 1) * 20, page * 20 - 1)
+  if (responseError) logServerError('pagina.respostas.lista', responseError, { pesquisa: id })
   const questions = parseQuestions(research.perguntas) || []
   const state = collectionState(research)
   const responses = (rows || []) as { id: string; criado_em: string; answers: Answers }[]

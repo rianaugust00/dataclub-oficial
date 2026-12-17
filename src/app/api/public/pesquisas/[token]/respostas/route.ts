@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createPublicClient } from '@/lib/supabase/public'
 import { UUID_PATTERN } from '@/lib/research-draft'
 import { isSameOriginRequest } from '@/lib/request-origin'
+import { dbErrorCode, logServerError } from '@/lib/errors'
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -25,14 +26,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!body || typeof body.submission !== 'string' || !UUID_PATTERN.test(body.submission) || !body.answers || typeof body.answers !== 'object' || Array.isArray(body.answers)) return reply({ error: 'Respostas inválidas.' }, 400)
     const { data, error } = await createPublicClient().rpc('enviar_resposta', { p_token: token, p_envio: body.submission, p_respostas: body.answers })
     if (error) {
-      if (error.message.includes('unavailable')) return reply({ error: 'Esta pesquisa não está recebendo respostas. Ela pode ainda não ter começado ou já ter sido encerrada.' }, 409)
-      if (error.message.includes('invalid_answers') || error.message.includes('required_answer')) return reply({ error: 'Confira as perguntas obrigatórias e as alternativas selecionadas.' }, 400)
-      if (error.message.includes('rate_limited')) return NextResponse.json({ error: 'Muitas respostas em pouco tempo. Aguarde alguns instantes e envie de novo.' }, { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } })
-      if (error.message.includes('response_limit')) return reply({ error: 'Esta pesquisa atingiu o limite de respostas e não aceita novos envios.' }, 409)
+      const code = dbErrorCode(error)
+      if (code === 'unavailable') return reply({ error: 'Esta pesquisa não está recebendo respostas. Ela pode ainda não ter começado ou já ter sido encerrada.' }, 409)
+      if (code === 'invalid_answers' || code === 'required_answer') return reply({ error: 'Confira as perguntas obrigatórias e as alternativas selecionadas.' }, 400)
+      if (code === 'rate_limited') return NextResponse.json({ error: 'Muitas respostas em pouco tempo. Aguarde alguns instantes e envie de novo.' }, { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': '30' } })
+      if (code === 'response_limit') return reply({ error: 'Esta pesquisa atingiu o limite de respostas e não aceita novos envios.' }, 409)
+      logServerError('public.respostas.enviar', error)
       return reply({ error: 'Não foi possível registrar sua resposta. Tente novamente.' }, 503)
     }
     return reply({ receipt: data })
   } catch (error) {
-    return reply({ error: error instanceof SyntaxError ? 'Respostas inválidas.' : 'Não foi possível conectar. Tente novamente.' }, error instanceof SyntaxError ? 400 : 503)
+    if (error instanceof SyntaxError) return reply({ error: 'Respostas inválidas.' }, 400)
+    logServerError('public.respostas.excecao', error)
+    return reply({ error: 'Não foi possível conectar. Tente novamente.' }, 503)
   }
 }

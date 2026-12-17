@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { parseDraft } from '@/lib/research-draft'
+import { logServerError } from '@/lib/errors'
 import { briefIssues, parseBrief, parseQuestions, questionnaireErrors, type Workspace } from '@/lib/questionnaire'
 import { configurationInstant, configurationIssues, parseConfiguration, REWARD_DB, startModeToDb } from '@/lib/research-configuration'
 
@@ -34,6 +35,7 @@ export async function saveWorkspace(input: Omit<Workspace, 'configuration'> & { 
     perguntas: questions, status: input.step,
     ...(config ? { inicio_modo: startModeToDb(config.startMode), inicio_em: configurationInstant(config.startsAt), fim_em: configurationInstant(config.endsAt), recompensa: REWARD_DB } : {}),
   }).eq('id', input.id).eq('usuario_id', user.id).eq('revisao', input.revision).in('status', ['rascunho', 'questionario', 'configuracao']).select('revisao').maybeSingle()
+  if (error) logServerError('pesquisa.salvar_editor', error, { pesquisa: input.id })
   if (error) return { error: 'Não foi possível salvar na conta. As alterações continuam neste navegador. Tente novamente.' }
   if (!data) return { error: 'A pesquisa foi alterada ou publicada em outra aba. Copie suas alterações e recarregue antes de continuar.', conflict: true }
   revalidatePath('/pesquisas')

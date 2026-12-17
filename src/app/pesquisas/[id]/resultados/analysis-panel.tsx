@@ -53,7 +53,7 @@ export default function AnalysisPanel({id,initial,available,hasResponses,aiAvail
       <p className={ui.hint}>{analysis?.coverage?.includeText ? `${analysis.coverage.excerpts} excertos de texto considerados. ${analysis.coverage.truncated?'Os textos foram amostrados ou encurtados; não representam necessariamente todos os comentários.':''}` : 'Esta análise não incluiu o conteúdo das respostas abertas.'} Os indicadores incluem todas as respostas.</p>
     </> : <div className={css.configurationCard}>
       <p className={css.analysisText}>Transforme os resultados em um resumo, achados e sugestões de ação ligados ao seu objetivo. A análise será salva para consultar novamente sem gerar outra chamada.</p>
-      {!available ? <p role="alert" className={ui.hint}>Aplique a migração de análise no Supabase para habilitar a geração.</p> : !hasResponses ? <p className={ui.hint}>Não há respostas para analisar.</p> : <>
+      {!available ? <p role="alert" className={ui.hint}>A análise por IA está temporariamente indisponível. Tente novamente mais tarde.</p> : !hasResponses ? <p className={ui.hint}>Não há respostas para analisar.</p> : <>
         <fieldset className={css.editorFieldset} disabled={waiting}>
           <label className={css.check}><input type="checkbox" checked={includeText} onChange={e=>setIncludeText(e.target.checked)} />Incluir respostas abertas na análise</label>
           <p className={ui.hint}>Objetivo, decisões, perguntas e indicadores serão enviados à Anthropic (Claude), que processa o conteúdo para gerar a análise. Ao incluir comentários, revise-os antes para evitar dados pessoais. E-mails, telefones e documentos comuns são filtrados, mas a filtragem não garante anonimização completa.</p>

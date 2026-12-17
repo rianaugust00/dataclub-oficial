@@ -8,6 +8,7 @@ import * as origin from '../src/lib/request-origin.ts'
 import * as publication from '../src/lib/publication.ts'
 import * as questions from '../src/lib/questionnaire.ts'
 import * as analysis from '../src/lib/research-analysis.ts'
+import * as errors from '../src/lib/errors.ts'
 const require=createRequire(import.meta.url),next=require('next/server')
 const source=await readFile(new URL('../src/app/api/pesquisas/[id]/analise/route.ts',import.meta.url),'utf8')
 const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
@@ -29,7 +30,7 @@ function harness(options={}) {
     if(name==='concluir_analise'){saved={status:args.p_relatorio?'pronta':'falhou',report:args.p_relatorio};return {data:true,error:null}}
     throw new Error('Unexpected RPC')
   }}
-  const modules={'next/server':next,'next/cache':{revalidatePath:()=>{}},'@/lib/supabase/server':{createClient:async()=>client},'@/lib/research-draft':draft,'@/lib/request-origin':origin,'@/lib/publication':publication,'@/lib/questionnaire':questions,'@/lib/research-analysis':analysis,
+  const modules={'next/server':next,'next/cache':{revalidatePath:()=>{}},'@/lib/supabase/server':{createClient:async()=>client},'@/lib/errors': errors, '@/lib/research-draft':draft,'@/lib/request-origin':origin,'@/lib/publication':publication,'@/lib/questionnaire':questions,'@/lib/research-analysis':analysis,
     '@/lib/ai-usage':{finishAiUse:async(_client,usoId,usage)=>{usageCalls.push([usoId,usage])}},
     '@/lib/claude':{analysisModel:()=>'test-model',claudeConfigured:()=>Boolean(process.env.ANTHROPIC_API_KEY)},
     '@/lib/research-analysis-ai':{generateResearchAnalysis:async (input,model,type,onUsage)=>{aiCalls.push(input);aiTypes.push([model,type]);onUsage?.({input:100,output:50});if(options.fail)throw new Error('provider_error');return {summary:'Synthetic result'}}}}

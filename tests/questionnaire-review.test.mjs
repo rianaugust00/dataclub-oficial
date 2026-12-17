@@ -6,6 +6,7 @@ import ts from 'typescript'
 import * as draft from '../src/lib/research-draft.ts'
 import * as origin from '../src/lib/request-origin.ts'
 import * as questionnaire from '../src/lib/questionnaire.ts'
+import * as errors from '../src/lib/errors.ts'
 
 const href = path => JSON.stringify(new URL(path, import.meta.url).href)
 const reviewSource = await readFile(new URL('../src/lib/questionnaire-review-ai.ts', import.meta.url), 'utf8')
@@ -76,10 +77,10 @@ function harness(options = {}) {
     },
   }
   const modules = {
-    'next/server': next, '@/lib/supabase/server': { createClient: async () => client }, '@/lib/research-draft': draft, '@/lib/request-origin': origin, '@/lib/questionnaire': questionnaire,
+    'next/server': next, '@/lib/supabase/server': { createClient: async () => client }, '@/lib/errors': errors, '@/lib/research-draft': draft, '@/lib/request-origin': origin, '@/lib/questionnaire': questionnaire,
     '@/lib/claude': { claudeConfigured: () => options.configured !== false, questionnaireModel: () => 'test-model' },
     '@/lib/ai-usage': {
-      startAiUse: async (_client, userId, tipo, modelo) => { inserts.push({ usuario_id: userId, tipo, modelo }); return options.limit ? { error: { code: 'P0001' } } : { id: 'uso-1' } },
+      startAiUse: async (_client, userId, tipo, modelo) => { inserts.push({ usuario_id: userId, tipo, modelo }); return options.limit ? { error: { code: 'P0001', message: 'Generation limit reached' } } : { id: 'uso-1' } },
       finishAiUse: async (_client, id, usage) => { finishes.push([id, usage]) },
     },
     '@/lib/questionnaire-review-ai': { reviewQuestionnaireWithAI: async (...args) => { reviews.push(args); args[4]?.({ input: 120, output: 60 }); if (options.fail) throw new Error('provider_error'); return review } },

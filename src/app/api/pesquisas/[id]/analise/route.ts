@@ -9,6 +9,7 @@ import { buildAnalysisInput } from '@/lib/research-analysis'
 import { generateResearchAnalysis } from '@/lib/research-analysis-ai'
 import { analysisModel, claudeConfigured } from '@/lib/claude'
 import { finishAiUse } from '@/lib/ai-usage'
+import { dbErrorCode, logServerError, UNAVAILABLE_ERROR } from '@/lib/errors'
 
 export const runtime='nodejs'
 export const maxDuration=90
@@ -20,14 +21,19 @@ type Context={params:Promise<{id:string}>}
 export async function GET(_request:NextRequest,{params}:Context) {
   const {id}=await params
   if(!UUID_PATTERN.test(id)) return reply({error:'Pesquisa inválida.'},400)
-  const client=await createClient()
-  const {data:{user}}=await client.auth.getUser()
-  if(!user) return reply({error:'Entre novamente para consultar a análise.'},401)
-  const {data,error}=await client.from('analises_pesquisa').select(columns).eq('pesquisa_id',id).eq('usuario_id',user.id).maybeSingle()
-  if(error) return reply({error:'Não foi possível consultar a análise.'},503)
-  if(!data) return reply({error:'Análise não encontrada.'},404)
-  if(data.status==='gerando' && Date.now()-Date.parse(data.started_at)>180000) return reply({analysis:{...data,status:'falhou'}})
-  return reply({analysis:data})
+  try {
+    const client=await createClient()
+    const {data:{user}}=await client.auth.getUser()
+    if(!user) return reply({error:'Entre novamente para consultar a análise.'},401)
+    const {data,error}=await client.from('analises_pesquisa').select(columns).eq('pesquisa_id',id).eq('usuario_id',user.id).maybeSingle()
+    if(error) {logServerError('analise.consultar',error,{pesquisa:id}); return reply({error:'Não foi possível consultar a análise.'},503)}
+    if(!data) return reply({error:'Análise não encontrada.'},404)
+    if(data.status==='gerando' && Date.now()-Date.parse(data.started_at)>180000) return reply({analysis:{...data,status:'falhou'}})
+    return reply({analysis:data})
+  } catch(error) {
+    logServerError('analise.consultar.excecao',error,{pesquisa:id})
+    return reply({error:'Não foi possível consultar a análise.'},503)
+  }
 }
 
 export async function POST(request:NextRequest,{params}:Context) {
@@ -47,19 +53,21 @@ export async function POST(request:NextRequest,{params}:Context) {
   const {data:{user}}=await client.auth.getUser()
   if(!user) return reply({error:'Entre novamente para gerar a análise.'},401)
   const {data:research,error:readError}=await client.from('pesquisas').select('*').eq('id',id).eq('usuario_id',user.id).maybeSingle()
-  if(readError) return reply({error:'Não foi possível carregar a pesquisa.'},503)
+  if(readError) {logServerError('analise.carregar_pesquisa',readError,{pesquisa:id}); return reply({error:'Não foi possível carregar a pesquisa.'},503)}
   if(!research) return reply({error:'Pesquisa não encontrada.'},404)
   if(collectionState(research)!=='closed') return reply({error:'Encerre a pesquisa antes de gerar a análise.'},409)
   const {data:saved,error:savedError}=await client.from('analises_pesquisa').select(columns).eq('pesquisa_id',id).eq('usuario_id',user.id).maybeSingle()
-  if(savedError) return reply({error:'Aplique a migração de análise no Supabase para habilitar esta função.'},503)
+  if(savedError) {logServerError('analise.carregar_salva',savedError,{pesquisa:id}); return reply({error:UNAVAILABLE_ERROR},503)}
   if(saved?.status==='pronta') return reply({analysis:saved})
   if(!claudeConfigured()) return reply({error:'A geração por IA precisa ser configurada no servidor.'},503)
   const model=analysisModel()
   const {data:claim,error:claimError}=await client.rpc('iniciar_analise',{p_id:id,p_texto:options.includeText,p_teste:options.isTest,p_modelo:model})
   if(claimError) {
-    if(claimError.message.includes('no_responses')) return reply({error:'A pesquisa precisa ter pelo menos uma resposta.'},400)
-    if(claimError.message.includes('Generation limit')) return reply({error:'Limite de gerações por hora atingido. Tente mais tarde.'},429)
-    if(claimError.message.includes('not_closed')) return reply({error:'Encerre a pesquisa antes de gerar a análise.'},409)
+    const code=dbErrorCode(claimError)
+    if(code==='no_responses') return reply({error:'A pesquisa precisa ter pelo menos uma resposta.'},400)
+    if(code==='generation_limit') return reply({error:'Limite de gerações por hora atingido. Tente mais tarde.'},429)
+    if(code==='not_closed') return reply({error:'Encerre a pesquisa antes de gerar a análise.'},409)
+    logServerError('analise.iniciar',claimError,{pesquisa:id})
     return reply({error:'Não foi possível iniciar a análise. Atualize a página e tente novamente.'},503)
   }
   if(claim.status!=='iniciada') return reply({pending:true},202)
@@ -81,11 +89,16 @@ export async function POST(request:NextRequest,{params}:Context) {
     const {data:finished,error:finishError}=await client.rpc('concluir_analise',{p_id:id,p_execucao:claim.execucao,p_relatorio:report,p_evidencias:input.evidence,p_cobertura:input.coverage,p_modelo:model})
     if(finishError || !finished) throw new Error('save_failed')
     const {data:analysis,error:loadError}=await client.from('analises_pesquisa').select(columns).eq('pesquisa_id',id).eq('usuario_id',user.id).single()
-    if(loadError) return reply({pending:true},202)
+    if(loadError) {logServerError('analise.recarregar',loadError,{pesquisa:id}); return reply({pending:true},202)}
     revalidatePath('/pesquisas/'+id+'/resultados')
     return reply({analysis})
-  } catch {
-    await client.rpc('concluir_analise',{p_id:id,p_execucao:claim.execucao,p_relatorio:null,p_evidencias:null,p_cobertura:null,p_modelo:model})
+  } catch(error) {
+    logServerError('analise.gerar',error,{pesquisa:id,modelo:model})
+    // Marca a execução como falha para liberar uma nova tentativa sem esperar os 3 minutos.
+    try {
+      const {error:releaseError}=await client.rpc('concluir_analise',{p_id:id,p_execucao:claim.execucao,p_relatorio:null,p_evidencias:null,p_cobertura:null,p_modelo:model})
+      if(releaseError) logServerError('analise.liberar',releaseError,{pesquisa:id})
+    } catch(releaseError) {logServerError('analise.liberar',releaseError,{pesquisa:id})}
     return reply({error:'Não foi possível concluir a análise. As respostas estão preservadas. Tente novamente em alguns instantes.'},502)
   } finally {
     await finishAiUse(client,claim.uso,usage)

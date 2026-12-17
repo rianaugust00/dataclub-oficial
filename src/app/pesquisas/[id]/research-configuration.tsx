@@ -91,7 +91,7 @@ export default function Configuration({ value, target, name, questionCount, savi
         <button type="button" className={css.outline} disabled={saving} onClick={onSave}>Salvar configuração</button>
         <button type="button" className={ui.primary} disabled={saving || !publicationAvailable} onClick={onContinue}>{saving ? 'Salvando…' : 'Revisar e publicar →'}</button>
       </div>
-      {!publicationAvailable && <p className={ui.hint}>Para liberar a publicação, aplique a migração de publicação e respostas no Supabase.</p>}
+      {!publicationAvailable && <p className={ui.hint}>Esta etapa está temporariamente indisponível. Tente novamente mais tarde.</p>}
       <Link href="/pesquisas" className={css.returnLink}>Voltar para minhas pesquisas</Link>
     </footer>
   </div>

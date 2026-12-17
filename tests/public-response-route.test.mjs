@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import ts from 'typescript'
 import * as draft from '../src/lib/research-draft.ts'
 import * as origin from '../src/lib/request-origin.ts'
+import * as errors from '../src/lib/errors.ts'
 
 const require = createRequire(import.meta.url)
 const next = require('next/server')
@@ -14,7 +15,7 @@ const token = '00000000-0000-4000-8000-000000000001'
 const submission = '00000000-0000-4000-8000-000000000002'
 function harness(result = { data: submission, error: null }) {
   const calls = []
-  const modules = { 'next/server':next, '@/lib/research-draft':draft, '@/lib/request-origin':origin,
+  const modules = { 'next/server':next, '@/lib/errors': errors, '@/lib/research-draft':draft, '@/lib/request-origin':origin,
     '@/lib/supabase/public': {createPublicClient:()=>({rpc:async (...args)=>{calls.push(args); return result}})} }
   const exports = {}
   new Function('require','exports',compiled)(name=>modules[name],exports)

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { logServerError } from '@/lib/errors'
 import { collectionState, COLLECTION_LABELS } from '@/lib/publication'
 import ui from '@/components/forms.module.css'
 import DeleteResearchButton from './delete-research-button'
@@ -13,6 +14,7 @@ export default async function ResearchPage() {
   if (!user) redirect('/login')
   const { data, error } = await supabase.from('pesquisas').select('*')
     .eq('usuario_id', user.id).order('criado_em', { ascending: false })
+  if (error) logServerError('pagina.lista', error)
   return <div>
     <div className={ui.pageHead}>
       <div>
