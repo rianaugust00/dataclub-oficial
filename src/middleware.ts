@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { buildContentSecurityPolicy, createNonce } from '@/lib/security-headers'
 
 // Rotas que dependem da sessão: o Supabase renova o token e grava os cookies aqui.
-const SESSION_PATHS = /^\/(login|cadastro|auth(\/|$)|pesquisas(\/|$)|api\/pesquisas(\/|$))/
+const SESSION_PATHS = /^\/(login|cadastro|redefinir-senha|auth(\/|$)|pesquisas(\/|$)|api\/pesquisas(\/|$))/
 
 export async function middleware(request: NextRequest) {
   // Nonce novo a cada requisição; o Next lê o CSP do cabeçalho da requisição e aplica o nonce aos próprios scripts.

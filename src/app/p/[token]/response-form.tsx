@@ -4,16 +4,17 @@ import { createDraftId, UUID_PATTERN } from '@/lib/research-draft'
 import { answerIssues, type Answers } from '@/lib/publication'
 import type { Question } from '@/lib/questionnaire'
 import SurveyFields from '@/components/survey-fields'
+import { CouponReceipt, responseStorageKey } from './coupon'
 import ui from '@/components/forms.module.css'
 import css from '@/app/pesquisas/[id]/workspace.module.css'
 
-export default function ResponseForm({ token, questions }: { token: string; questions: Question[] }) {
+export default function ResponseForm({ token, questions, hasReward }: { token: string; questions: Question[]; hasReward: boolean }) {
   const [submission, setSubmission] = useState('')
   const [complete, setComplete] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const submitting = useRef(false)
-  const storageKey = 'dataclub-response:' + token
+  const storageKey = responseStorageKey(token)
   useEffect(() => {
     try {
       const stored = localStorage.getItem(storageKey)
@@ -25,7 +26,7 @@ export default function ResponseForm({ token, questions }: { token: string; ques
       try { setSubmission(createDraftId()) } catch { setError('Abra a pesquisa em um navegador atualizado para responder.') }
     }
   }, [storageKey])
-  if (complete) return <section className={css.empty}><h2>Obrigado por participar!</h2><p role="status">Sua resposta foi registrada. Você já pode fechar esta página.</p></section>
+  if (complete) return <section className={css.empty}><h2>Obrigado por participar!</h2><p role="status">Sua resposta foi registrada.{!hasReward && ' Você já pode fechar esta página.'}</p>{hasReward && <CouponReceipt token={token} submission={submission} />}</section>
   return <form className={css.stack} onSubmit={async event => {
     event.preventDefault()
     if (submitting.current || !submission) return

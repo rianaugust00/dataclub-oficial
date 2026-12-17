@@ -5,7 +5,7 @@ Lista para colocar o DataClub no ar. Marcado com **[você]** o que só pode ser 
 ## O que o código já garante
 
 - Nenhum segredo no repositório nem no histórico do Git (`.env.local` é ignorado; `.env.example` só tem valores de exemplo).
-- O acesso anônimo ao banco chama somente `pesquisa_publica` e `enviar_resposta`; todas as outras funções e tabelas respondem "permission denied". Os Security Advisors do Supabase estão sem alertas.
+- O acesso anônimo ao banco chama somente `pesquisa_publica`, `enviar_resposta` e `cupom_do_envio`; todas as outras funções e tabelas respondem "permission denied". Os Security Advisors do Supabase estão sem alertas.
 - As rotas de IA exigem login, conferem a origem da requisição e limitam cada conta a 10 usos de IA por hora.
 - A coleta pública limita 120 respostas por minuto e 10.000 por pesquisa (migração 7), recusa corpos acima de 100 KB e só aceita a requisição vinda do próprio site.
 - Cabeçalhos de segurança em todas as rotas (`next.config.ts`): sem frames de terceiros, `nosniff`, HSTS, política de referência e de permissões.
@@ -18,8 +18,8 @@ Lista para colocar o DataClub no ar. Marcado com **[você]** o que só pode ser 
 
 ## 1. Antes do deploy
 
-1. **[você]** Criar o repositório no GitHub e enviar o código (`git remote add origin ...` e `git push -u origin main`). O projeto ainda não tem remoto.
-2. **[você]** Aplicar as migrações 7 e 8 no Supabase (SQL Editor, colando `supabase/migrations/20261217000100_limite_de_respostas.sql` e depois `20261217120000_exclusao_conta.sql`). Sem a 7, o limite de respostas não existe no banco; sem a 8, "Minha conta → Excluir conta" mostra erro.
+1. **[você]** Integrar o trabalho à `main` e enviar ao GitHub (`git push`).
+2. **[você]** Aplicar as migrações 7, 8 e 9 no Supabase (SQL Editor, na ordem: `20261217000100_limite_de_respostas.sql`, `20261217120000_exclusao_conta.sql` e `20261217150000_recompensas.sql`). Sem a 7, o limite de respostas não existe no banco; sem a 8, "Minha conta → Excluir conta" mostra erro; sem a 9, não há recompensas.
 3. **[você]** Apagar os dados de teste: a conta `teste.dataclub@example.com` (Authentication → Users) e suas pesquisas.
 
 ## 2. Variáveis de ambiente na Vercel

@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { UUID_PATTERN } from '@/lib/research-draft'
 import { briefIssues, parseBrief } from '@/lib/questionnaire'
 import { generateQuestionnaire } from '@/lib/questionnaire-ai'
+import { parseInterview, type InterviewAnswer } from '@/lib/interview'
 import { claudeConfigured, questionnaireModel } from '@/lib/claude'
 import { finishAiUse, startAiUse } from '@/lib/ai-usage'
 import { isSameOriginRequest } from '@/lib/request-origin'
@@ -15,6 +16,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!isSameOriginRequest(request.headers, request.url)) return reply({ error: 'Origem não permitida.' }, 403)
   const { id } = await params
   if (!UUID_PATTERN.test(id)) return reply({ error: 'Pesquisa inválida.' }, 400)
+  // O corpo é opcional: só vem quando a pessoa respondeu à entrevista.
+  let interview: InterviewAnswer[] | null = []
+  const sent = await request.text()
+  if (sent) {
+    try { interview = sent.length <= 10000 ? parseInterview(JSON.parse(sent).interview) : null } catch { interview = null }
+  }
+  if (!interview) return reply({ error: 'Não foi possível ler as respostas da entrevista.' }, 400)
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return reply({ error: 'Entre na sua conta para gerar o questionário.' }, 401)
@@ -33,7 +41,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   let usage: { input: number; output: number } | undefined
   try {
-    const questions = await generateQuestionnaire(brief, data.tipo, data.objetivo, value => { usage = value })
+    const questions = await generateQuestionnaire(brief, data.tipo, data.objetivo, value => { usage = value }, interview)
     return reply({ questions })
   } catch (error) {
     logServerError('geracao.ia', error, { pesquisa: id })

@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { parseDraft } from '@/lib/research-draft'
 import { logServerError } from '@/lib/errors'
 import { briefIssues, parseBrief, parseQuestions, questionnaireErrors, type Workspace } from '@/lib/questionnaire'
-import { configurationInstant, configurationIssues, parseConfiguration, REWARD_DB, startModeToDb } from '@/lib/research-configuration'
+import { configurationInstant, configurationIssues, parseConfiguration, rewardToRow, startModeToDb } from '@/lib/research-configuration'
 
 export async function saveWorkspace(input: Omit<Workspace, 'configuration'> & { configuration?: Workspace['configuration'] }, finishConfiguration = false): Promise<{ revision?: number; error?: string; conflict?: boolean }> {
   const basic = parseDraft(input)
@@ -33,7 +33,7 @@ export async function saveWorkspace(input: Omit<Workspace, 'configuration'> & { 
     nome: brief.name, empresa: brief.company, publico: brief.audience, regiao: brief.region,
     meta_respostas: brief.target, contexto: brief.context, decisoes: brief.decisions,
     perguntas: questions, status: input.step,
-    ...(config ? { inicio_modo: startModeToDb(config.startMode), inicio_em: configurationInstant(config.startsAt), fim_em: configurationInstant(config.endsAt), recompensa: REWARD_DB } : {}),
+    ...(config ? { inicio_modo: startModeToDb(config.startMode), inicio_em: configurationInstant(config.startsAt), fim_em: configurationInstant(config.endsAt), ...rewardToRow(config) } : {}),
   }).eq('id', input.id).eq('usuario_id', user.id).eq('revisao', input.revision).in('status', ['rascunho', 'questionario', 'configuracao']).select('revisao').maybeSingle()
   if (error) logServerError('pesquisa.salvar_editor', error, { pesquisa: input.id })
   if (error) return { error: 'Não foi possível salvar na conta. As alterações continuam neste navegador. Tente novamente.' }

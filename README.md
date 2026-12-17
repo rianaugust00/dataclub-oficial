@@ -1,6 +1,6 @@
 ﻿# DataClub
 
-Plataforma de pesquisas com IA. Você escreve o que quer descobrir, a IA monta um questionário editável, você publica um link, acompanha as respostas e recebe indicadores e uma análise por IA ligada ao seu objetivo.
+Plataforma de pesquisas com IA. Você escreve o que quer descobrir, a IA monta um questionário editável, você publica um link, acompanha as respostas, pode recompensar com cupons e recebe indicadores e uma análise por IA ligada ao seu objetivo.
 
 ## Como funciona
 
@@ -71,9 +71,9 @@ docs/                  Guias de cada etapa e de publicação
 ## Documentação
 
 - [Visual e tokens](DESIGN.md) e [produto](PRODUCT.md)
-- [Questionário e IA](docs/QUESTIONARIO.md), [publicação e respostas](docs/PUBLICACAO.md), [resultados e análise](docs/RESULTADOS.md)
+- [Questionário e IA](docs/QUESTIONARIO.md), [publicação e respostas](docs/PUBLICACAO.md), [resultados e análise](docs/RESULTADOS.md), [recompensas e cupons](docs/RECOMPENSAS.md)
 - [Publicar na Vercel](docs/PUBLICAR_NA_VERCEL.md): checklist de segurança, variáveis e riscos conhecidos
 
 ## Segurança
 
-O acesso anônimo ao banco é restrito a duas funções (ver a pesquisa pública e enviar uma resposta), com limite de ritmo e de volume por pesquisa. As rotas de IA exigem login e limitam cada conta a 10 usos por hora. Detalhes e pendências em [docs/PUBLICAR_NA_VERCEL.md](docs/PUBLICAR_NA_VERCEL.md).
+O acesso anônimo ao banco é restrito a três funções (ver a pesquisa pública, enviar uma resposta e recuperar o próprio cupom), com limite de ritmo e de volume por pesquisa. As rotas de IA exigem login e limitam cada conta a 10 usos por hora. Detalhes e pendências em [docs/PUBLICAR_NA_VERCEL.md](docs/PUBLICAR_NA_VERCEL.md).

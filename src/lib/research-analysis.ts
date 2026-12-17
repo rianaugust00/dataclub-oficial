@@ -55,9 +55,23 @@ export function buildAnalysisInput(questions: Question[], results: ResearchResul
     coverage:{total:results.total,responsesReviewed:includeText?Math.min(rows.length,200):0,excerpts,includeText,isTest,truncated} }
 }
 
+// Sobras de quantidade são cortadas (a API não recebe esses limites no schema). Conteúdo errado é rejeitado.
+export const ANALYSIS_LIMITS = { findings: 8, themes: 6, recommendations: 6, limitations: 8, evidenceIds: 10 } as const
+function trimExcess(value: unknown): unknown {
+  if(!value || typeof value!=='object') return value
+  const report={...(value as Record<string,unknown>)}
+  for(const key of ['findings','themes','recommendations','limitations'] as const) {
+    const list=report[key]
+    if(!Array.isArray(list)) continue
+    report[key]=list.slice(0,ANALYSIS_LIMITS[key]).map(item=>item && typeof item==='object' && Array.isArray(item.evidenceIds)
+      ? {...item,evidenceIds:[...new Set(item.evidenceIds)].slice(0,ANALYSIS_LIMITS.evidenceIds)} : item)
+  }
+  return report
+}
+
 export function parseAnalysisReport(value: unknown, evidence: Evidence[]): AnalysisReport {
   if(!value || typeof value!=='object') throw new Error('invalid_output')
-  const r=value as AnalysisReport
+  const r=trimExcess(value) as AnalysisReport
   const text=(v:unknown,max=2000):v is string=>typeof v==='string' && v.trim().length>0 && v.length<=max
   const ids=(v:unknown,kind?:string)=>Array.isArray(v) && v.length>0 && v.length<=10 && new Set(v).size===v.length && v.every(id=>typeof id==='string' && evidence.some(e=>e.id===id && (!kind || e.kind===kind)))
   if(!text(r.summary,3000) || !Array.isArray(r.findings) || r.findings.length<1 || r.findings.length>8

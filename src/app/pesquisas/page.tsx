@@ -42,7 +42,7 @@ export default async function ResearchPage() {
             <p className={ui.cardText}>{research.objetivo}</p>
             {research.publicada_em && <p className={ui.cardCta}>Ver respostas →</p>}
           </Link>
-          <DeleteResearchButton userId={user.id} research={{ id: research.id, name, publicada_em: research.publicada_em ?? null, encerrada_em: research.encerrada_em ?? null, inicio_em: research.inicio_em ?? null, fim_em: research.fim_em ?? null }} />
+          <DeleteResearchButton userId={user.id} research={{ id: research.id, name, publicada_em: research.publicada_em ?? null, encerrada_em: research.encerrada_em ?? null, inicio_em: research.inicio_em ?? null, fim_em: research.fim_em ?? null, hasReward: !!research.recompensa && research.recompensa !== 'nenhuma' }} />
         </li>
       })}</ul>}
   </div>

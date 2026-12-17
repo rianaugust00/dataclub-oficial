@@ -16,6 +16,14 @@ export const GENERATION_PROGRESS: ProgressPlan = {
     { from: 22, text: 'Quase lá, finalizando o questionário…' },
   ],
 }
+export const INTERVIEW_PROGRESS: ProgressPlan = {
+  typical: 'Costuma levar alguns segundos.',
+  steps: [
+    { from: 0, text: 'Lendo o que você contou…' },
+    { from: 4, text: 'Escolhendo o que perguntar…' },
+    { from: 15, text: 'Quase lá…' },
+  ],
+}
 export const REVIEW_PROGRESS: ProgressPlan = {
   typical: 'Costuma levar de 20 a 40 segundos.',
   steps: [

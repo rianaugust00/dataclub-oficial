@@ -80,3 +80,8 @@ textarea:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* No papel não há fundo de tela: evita a faixa cinza no fim da última página do relatório. */
+@media print {
+  body { background: #fff; }
+}

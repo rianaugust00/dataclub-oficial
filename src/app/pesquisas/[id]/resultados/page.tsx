@@ -32,7 +32,7 @@ export default async function ResultsPage({params}:{params:Promise<{id:string}>}
   return <div className={ui.editor}>
     <Link className={css.returnLink} href="/pesquisas">← Minhas pesquisas</Link>
     <header className={ui.editorHeader}><p className={css.eyebrow}>Da coleta às decisões</p><h1 className={ui.title}>Resultados · {research.nome}</h1></header>
-    <nav className={css.toolbar} aria-label="Pesquisa"><Link className={css.outline} href={'/pesquisas/'+id+'/respostas'}>Respostas individuais</Link><a className={css.outline} href="#ai-heading">Análise por IA</a></nav>
+    <nav className={css.toolbar} aria-label="Pesquisa"><Link className={css.outline} href={'/pesquisas/'+id+'/respostas'}>Respostas individuais</Link><a className={css.outline} href="#ai-heading">Análise por IA</a><Link className={css.outline} href={'/pesquisas/'+id+'/relatorio'}>Relatório em PDF</Link></nav>
     <section className={css.configurationSummary}><h2 className={css.sectionTitle}>Objetivo da pesquisa</h2><p className={css.analysisText}>{research.objetivo}</p><dl className={css.summaryList}>
       <div><dt>Respostas</dt><dd className={css.responseTotal}>{results.total}</dd></div><div><dt>Perguntas</dt><dd>{questions.length}</dd></div><div><dt>Encerramento</dt><dd>{formatResearchDate(research.encerrada_em||research.fim_em)}</dd></div>
     </dl></section>

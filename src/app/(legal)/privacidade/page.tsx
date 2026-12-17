@@ -23,6 +23,7 @@ export default function PrivacyPolicy() {
       <li><strong>Conta:</strong> e-mail e senha (guardada pelo provedor de autenticação apenas em forma cifrada; o DataClub não tem acesso a ela).</li>
       <li><strong>Pesquisas:</strong> o que o cliente escreve, como objetivo, público, contexto, decisões e perguntas.</li>
       <li><strong>Respostas:</strong> as alternativas escolhidas e os textos que o participante digita, com data e hora do envio. O participante não cria conta. Não pedimos nome, e-mail ou documento, mas um campo de texto livre pode conter o que a pessoa decidir escrever.</li>
+      <li><strong>Cupons:</strong> quando a pesquisa oferece recompensa, o código entregue e a data em que foi usado. Quem criou a pesquisa não vê qual cupom corresponde a qual resposta.</li>
       <li><strong>Uso de IA:</strong> tipo de uso, modelo e quantidade de tokens, para aplicar o limite de uso e acompanhar custos.</li>
       <li><strong>Registros técnicos:</strong> os provedores de hospedagem e banco de dados registram dados de acesso, como endereço IP e data e hora, para segurança e funcionamento. Os registros de erro do próprio app não guardam respostas, textos das pesquisas nem e-mails.</li>
     </ul>
@@ -38,7 +39,7 @@ export default function PrivacyPolicy() {
     <p>Não vendemos dados, não usamos publicidade nem ferramentas de rastreamento de terceiros.</p>
 
     <h2>Inteligência artificial</h2>
-    <p>Quando o cliente pede para gerar, revisar ou analisar uma pesquisa, o texto da pesquisa (objetivo, público, contexto, decisões e perguntas) e os indicadores calculados são enviados à Anthropic, que fornece o modelo de IA Claude. As respostas abertas dos participantes só são enviadas se o cliente ativar essa opção na análise. Nesse caso, removemos automaticamente padrões como e-mails e telefones antes do envio, mas essa filtragem não garante anonimização completa.</p>
+    <p>Quando o cliente pede a entrevista ou pede para gerar, revisar ou analisar uma pesquisa, o texto da pesquisa (objetivo, público, contexto, decisões, respostas da entrevista e perguntas) e os indicadores calculados são enviados à Anthropic, que fornece o modelo de IA Claude. As respostas abertas dos participantes só são enviadas se o cliente ativar essa opção na análise. Nesse caso, removemos automaticamente padrões como e-mails e telefones antes do envio, mas essa filtragem não garante anonimização completa.</p>
 
     <h2>Com quem compartilhamos</h2>
     <ul>

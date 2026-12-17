@@ -7,16 +7,18 @@ import type { QuestionnaireReview, ReviewIssue } from '@/lib/questionnaire-revie
 import { saveWorkspace } from '../workspace-actions'
 import QuestionCard from './question-card'
 import QuestionnairePreview from './questionnaire-preview'
+import InterviewPanel, { type Interview } from './interview-panel'
+import type { InterviewAnswer, InterviewQuestion } from '@/lib/interview'
 import Configuration from './research-configuration'
 import { configurationFieldIssues, configurationIssues, defaultEndsAt, EMPTY_CONFIGURATION, parseConfiguration } from '@/lib/research-configuration'
-import AiProgress, { GENERATION_PROGRESS, REVIEW_PROGRESS } from '@/components/ai-progress'
+import AiProgress, { GENERATION_PROGRESS, INTERVIEW_PROGRESS, REVIEW_PROGRESS } from '@/components/ai-progress'
 import { useConfirm } from '@/components/confirm-dialog'
 import ui from '@/components/forms.module.css'
 import css from './workspace.module.css'
 
 type ReviewView = Omit<QuestionnaireReview, 'issues'> & { issues: (ReviewIssue & { id: string | null })[] }
 
-export default function ResearchEditor({ initial, userId, aiAvailable, configurationAvailable, publicationAvailable }: { initial: Workspace; userId: string; aiAvailable: boolean; configurationAvailable: boolean; publicationAvailable: boolean }) {
+export default function ResearchEditor({ initial, userId, aiAvailable, configurationAvailable, publicationAvailable, rewardsAvailable }: { initial: Workspace; userId: string; aiAvailable: boolean; configurationAvailable: boolean; publicationAvailable: boolean; rewardsAvailable: boolean }) {
   const router = useRouter()
   const [draft, setDraft] = useState(initial)
   const [ready, setReady] = useState(false)
@@ -24,6 +26,9 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
   const [transitioning, setTransitioning] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  const [interview, setInterview] = useState<Interview | null>(null)
+  const [interviewOpen, setInterviewOpen] = useState(false)
+  const [interviewing, setInterviewing] = useState(false)
   const [review, setReview] = useState<ReviewView | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -141,11 +146,12 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
   }
   // Erros de data aparecem junto dos campos; devolve true se houver algum e leva o foco ao primeiro.
   function configurationHasProblems(): boolean {
-    const fields = configurationFieldIssues(draft.configuration)
-    if (!fields.startsAt && !fields.endsAt) return false
+    // Cada chave é o id do campo na tela.
+    const [first] = Object.keys(configurationFieldIssues(draft.configuration))
+    if (!first) return false
     setConfigAttempt(true)
     setError('Confira os campos destacados.')
-    window.setTimeout(() => document.getElementById(fields.startsAt ? 'startsAt' : 'endsAt')?.focus(), 0)
+    window.setTimeout(() => document.getElementById(first)?.focus(), 0)
     return true
   }
   async function finishConfiguration() {
@@ -170,7 +176,27 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
       }
     } finally { setTransitioning(false) }
   }
-  async function generate() {
+  async function startInterview(restart = false) {
+    // Reabrir a entrevista já feita não gasta outro uso de IA.
+    if (interview && !restart) { setInterviewOpen(true); return }
+    if (interview?.answers.some(answer => answer.trim()) && !await confirm({
+      title: 'Receber outras perguntas?',
+      message: 'As respostas que você já escreveu serão descartadas.',
+      confirmLabel: 'Receber outras',
+    })) return
+    setInterviewing(true); setError(''); setNotice('')
+    try {
+      if (!await persist()) return
+      const response = await fetch('/api/pesquisas/' + draft.id + '/entrevista', { method: 'POST' })
+      const body = await response.json()
+      const result = body.questions as InterviewQuestion[] | undefined
+      if (!response.ok || !result?.length) { setError(body.error || 'Não foi possível preparar a entrevista.'); return }
+      setInterview({ questions: result, answers: result.map(() => ''), position: 0 })
+      setInterviewOpen(true)
+    } catch { setError('Não foi possível preparar a entrevista agora.') }
+    finally { setInterviewing(false) }
+  }
+  async function generate(answers?: InterviewAnswer[]) {
     if (draft.questions.length && !await confirm({
       title: 'Gerar uma nova versão?',
       message: 'As perguntas atuais serão substituídas pelas que a IA gerar. Logo depois você poderá desfazer a alteração.',
@@ -179,11 +205,14 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     setGenerating(true); setError(''); setNotice('')
     try {
       if (!await persist()) return
-      const response = await fetch('/api/pesquisas/' + draft.id + '/gerar', { method: 'POST' })
+      const response = await fetch('/api/pesquisas/' + draft.id + '/gerar', {
+        method: 'POST',
+        ...(answers?.length ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ interview: answers }) } : {}),
+      })
       const body = await response.json()
       const result = parseQuestions(body.questions)
       if (!response.ok || !result?.length) { setError(body.error || 'Não foi possível gerar um questionário válido.'); return }
-      setUndo(draft.questions); setReview(null)
+      setUndo(draft.questions); setReview(null); setInterviewOpen(false)
       setDraft(previous => ({ ...previous, questions: result }))
       setNotice('Questionário gerado por IA. Revise as perguntas antes de usar.')
     } catch { setError('Não foi possível gerar agora. As perguntas atuais foram preservadas.') }
@@ -245,7 +274,7 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     {localError && <p role="alert" className={ui.hint}>O navegador não permitiu guardar uma cópia local. Salve na conta antes de sair.</p>}
     {(backup || conflict) && <div className={css.toolbar}><button className={css.outline} onClick={downloadBackup}>Baixar cópia das alterações</button>{backup && <button className={ui.secondary} onClick={() => { setBackup(null); setNotice('') }}>Continuar com a versão atual</button>}</div>}
 
-    <fieldset className={css.editorFieldset} disabled={!ready || generating || reviewing || transitioning || conflict}>
+    <fieldset className={css.editorFieldset} disabled={!ready || generating || reviewing || interviewing || transitioning || conflict}>
     {draft.step === 'rascunho' ? <div className={ui.card}>
       <div className={ui.form}>
         <p className={ui.hint}>Os campos com * são necessários para criar o questionário.</p>
@@ -267,16 +296,17 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
       </div>
     </div> : draft.step === 'configuracao' ? <Configuration value={draft.configuration} target={draft.brief.target} name={draft.brief.name} questionCount={draft.questions.length} saving={saving}
       errors={configAttempt ? configurationFieldIssues(draft.configuration) : {}}
-      onChange={configuration => change({ configuration })} onTarget={value => brief('target', value)} onBack={next} onSave={finishConfiguration} onContinue={reviewPublication} publicationAvailable={publicationAvailable} /> : <>
+      onChange={configuration => change({ configuration })} onTarget={value => brief('target', value)} onBack={next} onSave={finishConfiguration} onContinue={reviewPublication} publicationAvailable={publicationAvailable} rewardsAvailable={rewardsAvailable} /> : <>
       <div className={css.toolbar}>
         <span className={ui.hint}>{draft.questions.length} de 30 perguntas · {draft.questions.filter(q => q.required).length} obrigatórias</span>
         <button type="button" className={css.outline} disabled={!!issues.length} onClick={() => { setPreviewKey(value => value + 1); preview.current?.showModal() }}>Pré-visualizar pesquisa</button>
       </div>
       <div className={ui.card}>
         <p className={ui.label}>Comece com uma primeira versão</p>
-        <p className={ui.hint}>{aiAvailable ? 'Ao gerar, o objetivo e as informações da pesquisa serão enviados à IA para sugerir perguntas.' : 'A geração por IA ainda não está habilitada. Use o modelo inicial ou crie suas próprias perguntas.'}</p>
-        <div className={css.actions}>
-          <button type="button" className={ui.primary} disabled={!aiAvailable || saving || generating} onClick={generate}>{generating ? 'Criando perguntas…' : 'Gerar questionário com IA'}</button>
+        <p className={ui.hint}>{aiAvailable ? 'Na entrevista, a IA faz algumas perguntas sobre o seu negócio antes de criar o questionário. O objetivo, as informações da pesquisa e as suas respostas são enviados à IA.' : 'A geração por IA ainda não está habilitada. Use o modelo inicial ou crie suas próprias perguntas.'}</p>
+        {interviewOpen && interview ? <InterviewPanel value={interview} onChange={setInterview} onGenerate={answers => void generate(answers)} onClose={() => setInterviewOpen(false)} onRestart={() => void startInterview(true)} /> : <div className={css.actions}>
+          <button type="button" className={ui.primary} disabled={!aiAvailable || saving || generating} onClick={() => void startInterview()}>{interviewing ? 'Preparando perguntas…' : interview ? 'Voltar à entrevista' : 'Fazer entrevista e gerar'}</button>
+          <button type="button" className={css.outline} disabled={!aiAvailable || saving || generating} onClick={() => void generate()}>{generating ? 'Criando perguntas…' : 'Gerar sem entrevista'}</button>
           <button type="button" className={css.outline} onClick={async () => {
             if (draft.questions.length && !await confirm({
               title: 'Usar o modelo inicial?',
@@ -285,7 +315,8 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
             })) return
             setUndo(draft.questions); questions(starterQuestions(createDraftId)); setNotice('Modelo inicial de satisfação aplicado. Adapte-o ao seu objetivo; este modelo não foi gerado por IA.')
           }}>Usar modelo de satisfação</button>
-        </div>
+        </div>}
+        {interviewing && <AiProgress plan={INTERVIEW_PROGRESS} />}
         {generating && <AiProgress plan={GENERATION_PROGRESS} />}
       </div>
       {undo && <div className={css.toolbar}><span className={ui.hint}>A última alteração na lista pode ser desfeita.</span><button type="button" className={ui.secondary} onClick={() => { questions(undo); setUndo(null) }}>Desfazer</button></div>}

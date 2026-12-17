@@ -5,6 +5,8 @@ import Link from 'next/link'
 import Logo from '@/components/logo'
 import { createClient } from '@/lib/supabase/client'
 import { DRAFT_KEY, parseDraft } from '@/lib/research-draft'
+import { newPasswordIssue, PASSWORD_MAX, PASSWORD_MIN } from '@/lib/password'
+import { SUPABASE_MISSING, supabaseConfigured } from '@/lib/supabase/config'
 import ui from './forms.module.css'
 
 export default function AuthForm({ mode, next, confirmationError = false }: {
@@ -13,9 +15,11 @@ export default function AuthForm({ mode, next, confirmationError = false }: {
   const signup = mode === 'signup'
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
-  const [error, setError] = useState(confirmationError
-    ? 'Não foi possível concluir a confirmação. Se seu e-mail já foi confirmado, entre abaixo. Caso contrário, reenvie a confirmação.'
-    : '')
+  const configured = supabaseConfigured()
+  const [error, setError] = useState(!configured ? SUPABASE_MISSING
+    : !confirmationError ? ''
+    : next === '/redefinir-senha' ? 'O link para redefinir a senha é inválido ou expirou. Peça um novo abaixo e abra-o neste mesmo navegador.'
+    : 'Não foi possível concluir a confirmação. Se seu e-mail já foi confirmado, entre abaixo. Caso contrário, reenvie a confirmação.')
   const [email, setEmail] = useState('')
 
   function destination() {
@@ -27,8 +31,13 @@ export default function AuthForm({ mode, next, confirmationError = false }: {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setPending(true); setError(''); setMessage('')
+    if (!configured) { setError(SUPABASE_MISSING); return }
     const form = new FormData(event.currentTarget)
+    if (signup) {
+      const issue = newPasswordIssue(String(form.get('password') || ''), String(form.get('confirmation') || ''))
+      if (issue) { setError(issue); setMessage(''); return }
+    }
+    setPending(true); setError(''); setMessage('')
     try {
       const supabase = createClient()
       const credentials = { email: email.trim(), password: String(form.get('password') || '') }
@@ -53,7 +62,22 @@ export default function AuthForm({ mode, next, confirmationError = false }: {
     setPending(false)
   }
 
+  async function recover() {
+    if (!configured) { setError(SUPABASE_MISSING); return }
+    if (!email.trim()) { setError('Informe seu e-mail para receber o link de nova senha.'); return }
+    setPending(true); setError(''); setMessage('')
+    try {
+      const { error } = await createClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: window.location.origin + '/auth/callback?next=' + encodeURIComponent('/redefinir-senha'),
+      })
+      if (error) setError('Não foi possível enviar agora. Aguarde alguns minutos e tente novamente.')
+      else setMessage('Se houver uma conta com esse e-mail, você receberá um link para criar uma nova senha. Abra-o neste mesmo navegador.')
+    } catch { setError('Não foi possível conectar. Tente novamente.') }
+    setPending(false)
+  }
+
   async function resend() {
+    if (!configured) { setError(SUPABASE_MISSING); return }
     if (!email.trim()) { setError('Informe seu e-mail para reenviar a confirmação.'); return }
     setPending(true); setError(''); setMessage('')
     try {
@@ -79,8 +103,10 @@ export default function AuthForm({ mode, next, confirmationError = false }: {
           <div className={ui.field}><label htmlFor="email" className={ui.label}>E-mail</label>
             <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} className={ui.control} /></div>
           <div className={ui.field}><label htmlFor="password" className={ui.label}>Senha</label>
-            <input id="password" name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? 8 : 1} maxLength={128} aria-describedby={signup ? 'password-help' : undefined} className={ui.control} />
-            {signup && <p id="password-help" className={ui.hint}>Use pelo menos 8 caracteres.</p>}</div>
+            <input id="password" name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={signup ? PASSWORD_MIN : 1} maxLength={PASSWORD_MAX} aria-describedby={signup ? 'password-help' : undefined} className={ui.control} />
+            {signup && <p id="password-help" className={ui.hint}>Use pelo menos {PASSWORD_MIN} caracteres.</p>}</div>
+          {signup && <div className={ui.field}><label htmlFor="confirmation" className={ui.label}>Repita a senha</label>
+            <input id="confirmation" name="confirmation" type="password" autoComplete="new-password" required maxLength={PASSWORD_MAX} className={ui.control} /></div>}
           {error && <p role="alert" className={ui.feedback + ' ' + ui.error}>{error}</p>}
           {message && <p role="status" className={ui.feedback + ' ' + ui.success}>{message}</p>}
           {signup && <p className={ui.hint}>Ao criar a conta, você concorda com os <Link className={ui.alternate} href="/termos" target="_blank">Termos de uso</Link> e a <Link className={ui.alternate} href="/privacidade" target="_blank">Política de privacidade</Link>.</p>}
@@ -88,6 +114,7 @@ export default function AuthForm({ mode, next, confirmationError = false }: {
         </form>
         <div className={ui.links}>
           <Link className={ui.alternate} href={(signup ? '/login' : '/cadastro') + '?next=' + encodeURIComponent(next)}>{signup ? 'Já tenho conta' : 'Ainda não tenho conta'}</Link>
+          {!signup && <button type="button" disabled={pending} onClick={recover} className={ui.secondary}>Esqueci minha senha</button>}
           <button type="button" disabled={pending} onClick={resend} className={ui.secondary}>Reenviar confirmação de e-mail</button>
         </div>
       </div>

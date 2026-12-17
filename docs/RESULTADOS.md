@@ -15,6 +15,10 @@ A integração usa a `ANTHROPIC_API_KEY` configurada no servidor. O modelo segue
 5. Clique em **Gerar análise com IA**. Confira resumo, achados, temas, hipóteses de ação, evidências e limitações.
 6. Atualize a página: a análise salva deve reaparecer sem uma nova geração.
 
+## Relatório
+
+Com a coleta encerrada, **Resultados → Relatório em PDF** monta um documento em oito seções: objetivo, metodologia, perfil dos participantes, principais resultados, análises, insights das respostas abertas, recomendações e conclusão. As seções 5 a 8 vêm da análise por IA já salva (sem nova chamada); sem ela, o relatório avisa. Os comentários originais não são reproduzidos. O PDF é gerado pela impressão do navegador (**Salvar em PDF / Imprimir**).
+
 ## Comportamento e limites
 
 - Somente o dono acessa resultados e análises. A geração exige pesquisa encerrada e pelo menos uma resposta.
@@ -25,7 +29,7 @@ A integração usa a `ANTHROPIC_API_KEY` configurada no servidor. O modelo segue
 - A análise pronta é reutilizada. Esta versão não oferece regeneração ou alteração posterior das opções. Chamadas simultâneas não iniciam outra geração; tentativas interrompidas podem ser refeitas após três minutos.
 - Geração de questionários e análises compartilham o limite de dez tentativas por hora por usuário. Falhas podem consumir uma tentativa e custos do provedor.
 - A tabela tem leitura restrita por RLS, sem escrita direta pelo cliente. Funções verificam dono e identificador da execução. Excluir uma pesquisa encerrada remove também sua análise.
-- Não inclui PDF, pagamento ou treinamento de modelo.
+- Não inclui pagamento nem treinamento de modelo.
 
 ## Validação
 

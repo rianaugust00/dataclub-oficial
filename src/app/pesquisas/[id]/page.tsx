@@ -5,7 +5,7 @@ import { logServerError } from '@/lib/errors'
 import ResearchEditor from './research-editor'
 import { claudeConfigured } from '@/lib/claude'
 import { EMPTY_BRIEF, parseQuestions } from '@/lib/questionnaire'
-import { EMPTY_CONFIGURATION, startModeFromDb, toConfigurationTime } from '@/lib/research-configuration'
+import { EMPTY_CONFIGURATION, rewardFromRow, startModeFromDb, toConfigurationTime } from '@/lib/research-configuration'
 
 export default async function ResearchDetail({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient()
@@ -21,10 +21,10 @@ export default async function ResearchDetail({ params }: { params: Promise<{ id:
   if (data.publicada_em) redirect('/pesquisas/' + id + '/respostas')
   if (data.revisao === undefined || data.token_publico === undefined || data.inicio_modo === undefined) logServerError('pagina.editor.esquema', 'colunas ausentes: migração não aplicada', { pesquisa: id })
   if (data.revisao === undefined) return <p role="alert">Esta função está temporariamente indisponível. Seu rascunho está preservado; tente novamente mais tarde.</p>
-  return <ResearchEditor key={user.id + ':' + data.id} userId={user.id} publicationAvailable={data.token_publico !== undefined} configurationAvailable={data.inicio_modo !== undefined} aiAvailable={claudeConfigured()} initial={{
+  return <ResearchEditor key={user.id + ':' + data.id} userId={user.id} publicationAvailable={data.token_publico !== undefined} configurationAvailable={data.inicio_modo !== undefined} rewardsAvailable={data.recompensa_nome !== undefined} aiAvailable={claudeConfigured()} initial={{
     id: data.id, type: data.tipo, objective: data.objetivo, revision: data.revisao,
     step: data.status === 'configuracao' ? 'configuracao' : data.status === 'questionario' ? 'questionario' : 'rascunho',
-    configuration: { ...EMPTY_CONFIGURATION, startMode: startModeFromDb(data.inicio_modo), startsAt: toConfigurationTime(data.inicio_em), endsAt: toConfigurationTime(data.fim_em) },
+    configuration: { ...EMPTY_CONFIGURATION, startMode: startModeFromDb(data.inicio_modo), startsAt: toConfigurationTime(data.inicio_em), endsAt: toConfigurationTime(data.fim_em), ...rewardFromRow(data) },
     brief: { ...EMPTY_BRIEF, name: data.nome, company: data.empresa, audience: data.publico, region: data.regiao, target: data.meta_respostas, context: data.contexto, decisions: data.decisoes },
     questions: parseQuestions(data.perguntas) || [],
   }} />

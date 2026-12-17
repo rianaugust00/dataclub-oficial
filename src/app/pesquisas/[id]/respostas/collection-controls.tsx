@@ -5,10 +5,13 @@ import { useRouter } from 'next/navigation'
 import { createDraftId } from '@/lib/research-draft'
 import { closeResearch, duplicateResearch } from '../../publication-actions'
 import { useConfirm } from '@/components/confirm-dialog'
+import { isLocalAddress } from '@/lib/share'
+import type { Question } from '@/lib/questionnaire'
+import ShareOptions from './share-options'
 import ui from '@/components/forms.module.css'
 import css from '../workspace.module.css'
 
-export default function CollectionControls({ id, token, closed }: { id: string; token: string; closed: boolean }) {
+export default function CollectionControls({ id, token, closed, questions, opensAt, reward }: { id: string; token: string; closed: boolean; questions: Pick<Question, 'type'>[]; opensAt?: string; reward?: string }) {
   const router = useRouter()
   const [confirm, confirmDialog] = useConfirm()
   const [url, setUrl] = useState('')
@@ -31,6 +34,8 @@ export default function CollectionControls({ id, token, closed }: { id: string; 
       }}>Copiar link</button>
       <Link className={css.outline} href={'/p/' + token} target="_blank" rel="noopener noreferrer">Abrir pesquisa ↗</Link>
     </div>
+    {url && isLocalAddress(new URL(url).hostname) && <p className={ui.hint}>Este endereço só abre neste computador ou na sua rede. Para enviar a outras pessoas, use o DataClub publicado.</p>}
+    {url && !closed && <ShareOptions url={url} questions={questions} opensAt={opensAt} reward={reward} />}
     <p className={ui.hint}>A versão publicada está bloqueada para edição. Para alterar perguntas ou datas, crie uma cópia.</p>
     <div className={css.toolbar}>
       <button className={css.outline} disabled={pending} onClick={() => router.refresh()}>Atualizar respostas</button>

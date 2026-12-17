@@ -22,6 +22,7 @@ export default function TermsOfUse() {
       <li>O conteúdo das pesquisas e as respostas recebidas pertencem a você.</li>
       <li>Você é o controlador dos dados dos participantes: decide o que perguntar e como usar as respostas. Cabe a você informar os participantes sobre a finalidade da pesquisa e ter base legal para tratar os dados que pedir.</li>
       <li>Não peça dados sensíveis (saúde, religião, origem racial, opinião política, dados biométricos etc.) nem dados de crianças e adolescentes sem base legal adequada.</li>
+      <li>Se oferecer recompensa, é você quem a concede e deve honrá-la nas condições anunciadas. O DataClub apenas gera e valida os códigos.</li>
       <li>Você nos autoriza a guardar e processar esse conteúdo apenas para prestar o serviço, inclusive com os fornecedores descritos na Política de privacidade.</li>
     </ul>
 

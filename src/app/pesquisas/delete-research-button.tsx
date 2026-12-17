@@ -9,7 +9,7 @@ import ui from '@/components/forms.module.css'
 import { deleteResearch } from './delete-actions'
 
 export default function DeleteResearchButton({ research, userId }: {
-  research: { id: string; name: string; publicada_em: string | null; encerrada_em: string | null; inicio_em: string | null; fim_em: string | null }
+  research: { id: string; name: string; publicada_em: string | null; encerrada_em: string | null; inicio_em: string | null; fim_em: string | null; hasReward: boolean }
   userId: string
 }) {
   const router = useRouter()
@@ -28,7 +28,7 @@ export default function DeleteResearchButton({ research, userId }: {
       }
       if (!await confirm({
         title: 'Excluir “' + research.name + '”?',
-        message: 'A pesquisa e todas as suas respostas serão removidas permanentemente. Esta ação não pode ser desfeita.',
+        message: 'A pesquisa e todas as suas respostas serão removidas permanentemente.' + (research.hasReward ? ' Os cupons já entregues deixarão de poder ser validados.' : '') + ' Esta ação não pode ser desfeita.',
         confirmLabel: 'Excluir pesquisa',
         tone: 'danger',
       })) return

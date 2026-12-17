@@ -4,7 +4,7 @@ As variáveis públicas estão em `.env.local` (ignorado pelo Git). Reinicie o N
 
 ## 1. Criar o banco
 
-No SQL Editor do projeto Supabase, execute **as 7 migrações, uma por vez e nesta ordem** (a ordem do nome do arquivo):
+No SQL Editor do projeto Supabase, execute **as 9 migrações, uma por vez e nesta ordem** (a ordem do nome do arquivo):
 
 | # | Arquivo | O que cria |
 |---|---|---|
@@ -16,10 +16,15 @@ No SQL Editor do projeto Supabase, execute **as 7 migrações, uma por vez e nes
 | 6 | `20261005195916_analise_resultados.sql` | Tabela `analises_pesquisa` e as funções da análise por IA |
 | 7 | `20261217000100_limite_de_respostas.sql` | Proteção da coleta pública: no máximo 120 respostas por minuto e 10.000 por pesquisa |
 | 8 | `20261217120000_exclusao_conta.sql` | Exclusão da própria conta (LGPD): `excluir_conta` apaga só a conta de quem chama, com frase de confirmação, e leva tudo junto em cascata |
+| 9 | `20261217150000_recompensas.sql` | Recompensas: colunas `recompensa_*`, tabela `cupons` e as funções de cupom |
 
-Execute em um projeto **vazio**. As migrações 1 a 6 descrevem o estado final do banco e não são incrementais sobre versões anteriores com nomes em inglês. A 7 é incremental: em um projeto que já tem as 6 primeiras, basta rodar só ela. Não use um projeto que já recebeu as migrações com os nomes antigos em inglês (`research_responses`, `publish_research`...): crie outro ou apague as tabelas e funções antes.
+Execute em um projeto **vazio**. As migrações 1 a 6 descrevem o estado final do banco e não são incrementais sobre versões anteriores com nomes em inglês. Da 7 em diante são incrementais: em um projeto que já tem as 6 primeiras, rode só as que faltam. Não use um projeto que já recebeu as migrações com os nomes antigos em inglês (`research_responses`, `publish_research`...): crie outro ou apague as tabelas e funções antes.
 
 Depois de aplicar, rode os Security Advisors (painel do Supabase, ou `supabase db advisors` na CLI) e corrija qualquer alerta.
+
+### Projeto ligado ao GitHub
+
+Com **Deploy to production** ligado (Settings → Integrations), o Supabase aplica as migrações novas quando elas chegam à `main`. Nesse caso, não as execute à mão no SQL Editor: a integração se guia pela tabela `supabase_migrations.schema_migrations` e tentaria aplicá-las de novo. Se alguma for executada à mão, registre a versão dela nessa tabela.
 
 ### Mapa do esquema
 
@@ -30,9 +35,10 @@ Todos os nomes de tabelas, colunas, funções e valores de status estão em **po
 | `pesquisas` | Briefing, perguntas (`perguntas`, JSON), configuração, estado de publicação e `revisao` (controle de edições simultâneas). Dono em `usuario_id`. |
 | `respostas_pesquisa` | Uma linha por envio; `envio_id` evita duplicar a mesma submissão. Respostas em `respostas` (JSON). |
 | `analises_pesquisa` | Uma análise por pesquisa (`gerando`, `pronta` ou `falhou`), com relatório, evidências e cobertura. |
+| `cupons` | Um código por resposta com recompensa. Sem leitura direta: o acesso é só pelas funções. |
 | `usos_ia` | Cada uso de IA (`geracao`, `revisao`, `analise`) com modelo e tokens. Serve de limite (10 por hora por conta) e de controle de custo. |
 
-Funções chamadas pelo app: `publicar_pesquisa`, `encerrar_pesquisa`, `duplicar_pesquisa`, `excluir_pesquisa`, `resultados_pesquisa`, `iniciar_analise`, `concluir_analise` (donos autenticados) e `pesquisa_publica`, `enviar_resposta` (acesso anônimo com o token público). A lógica fica no esquema `dataclub_private`, com wrappers finos no `public`.
+Funções chamadas pelo app: `publicar_pesquisa`, `encerrar_pesquisa`, `duplicar_pesquisa`, `excluir_pesquisa`, `resultados_pesquisa`, `iniciar_analise`, `concluir_analise`, `consultar_cupom`, `utilizar_cupom`, `resumo_cupons` (donos autenticados) e `pesquisa_publica`, `enviar_resposta`, `cupom_do_envio` (acesso anônimo com o token público). A lógica fica no esquema `dataclub_private`, com wrappers finos no `public`.
 
 Estados da pesquisa: `rascunho` → `questionario` → `configuracao` → `publicada`. Depois de publicada, nenhum campo muda (só o encerramento), e a exclusão exige encerramento antes.
 
@@ -55,8 +61,8 @@ Em Authentication:
 
 - Habilite o provedor Email com cadastro por e-mail e senha. Mantenha a confirmação de e-mail habilitada.
 - Em URL Configuration, use `http://localhost:3000` como Site URL durante o desenvolvimento.
-- Adicione `http://localhost:3000/auth/callback**` à lista de Redirect URLs (inclui o parâmetro next).
-- Use o template padrão de confirmação com `{{ .ConfirmationURL }}`. O callback implementado recebe o código PKCE.
+- Adicione `http://localhost:3000/auth/callback**` à lista de Redirect URLs (inclui o parâmetro next). A confirmação de cadastro e a recuperação de senha usam esse endereço.
+- Use os templates padrão de confirmação e de redefinição de senha, com `{{ .ConfirmationURL }}`. O callback implementado recebe o código PKCE.
 - Em produção, configure o domínio real como Site URL, adicione seu callback HTTPS e configure um provedor SMTP para entregar os e-mails.
 
 O fluxo PKCE e o rascunho local exigem que o link de confirmação seja aberto no mesmo navegador em que o cadastro começou. Se confirmar em outro navegador, volte ao original e entre com e-mail e senha; o rascunho permanece nele.

@@ -134,3 +134,15 @@ textarea.questionTitle { min-height: 80px; }
   .previewDialog { padding: 16px; }
   .previewContent { padding: 20px 14px; }
 }
+.shareGrid { display: grid; grid-template-columns: minmax(0,1fr) 220px; gap: 28px; margin: 24px 0; padding-top: 24px; border-top: 1px solid var(--line); }
+.shareBlock { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.qrCode { display: block; width: 100%; max-width: 220px; aspect-ratio: 1; border: 1px solid var(--line); border-radius: var(--radius-field); }
+@media (max-width: 640px) { .shareGrid { grid-template-columns: minmax(0,1fr); } }
+.rewardFields { display: grid; gap: 18px; }
+.coupon { display: grid; gap: 10px; justify-items: center; margin: 20px 0; padding: 24px; border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--card); color: var(--ink); text-align: center; line-height: 1.6; overflow-wrap: anywhere; }
+.couponCode { font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: .08em; user-select: all; }
+.rewardFields > div > div { align-content: start; }
+.configurationDetails { align-items: start; }
+
+/* Sugestões e ações secundárias da entrevista */
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

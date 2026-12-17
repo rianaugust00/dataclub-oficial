@@ -19,6 +19,10 @@ export default async function AccountPage() {
   return <div className={ui.editor}>
     <Link href="/pesquisas" className={ui.alternate}>← Minhas pesquisas</Link>
     <div className={ui.pageHead}><div><h1>Minha conta</h1><p>{user.email}</p></div></div>
+    <section className={ui.card} aria-labelledby="password-heading">
+      <h2 id="password-heading" className={ui.title}>Senha</h2>
+      <p className={ui.description}><Link href="/redefinir-senha" className={ui.alternate}>Alterar minha senha</Link></p>
+    </section>
     <section className={ui.card} aria-labelledby="delete-heading">
       <h2 id="delete-heading" className={ui.title}>Excluir conta</h2>
       <p className={ui.description}>Remove permanentemente sua conta e tudo o que está nela. Não é possível desfazer.</p>

@@ -29,6 +29,14 @@ Não é necessária chave `service_role`. O servidor usa a sessão do dono para 
 - Encerramento manual é definitivo, preserva respostas e bloqueia novos envios. Retentativas de envios já registrados podem receber o mesmo comprovante após o encerramento.
 - Duplicar cria outro rascunho editável com perguntas e briefing, sem respostas, link, publicação ou datas. A original permanece intacta.
 
+## Divulgação
+
+Na tela **Respostas**, enquanto a coleta não estiver encerrada:
+
+- **WhatsApp:** mensagem sugerida e editável, com o tempo estimado de resposta. O botão abre o WhatsApp com o texto e o link preenchidos; o DataClub não envia nada sozinho nem recebe contatos.
+- **QR Code:** gerado no próprio navegador, sem serviço externo, com download em PNG para impressão.
+- Em endereço local (`localhost` ou rede interna), a tela avisa que o link não abre para quem está fora.
+
 ## Onde acompanhar
 
 ### Exclusão em Minhas pesquisas
