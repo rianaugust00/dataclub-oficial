@@ -2,9 +2,9 @@
 
 ## Ativar
 
-Execute no SQL Editor do Supabase o arquivo `supabase/migrations/20261005195916_research_analysis.sql`, depois das migrações anteriores. A migração ainda não foi aplicada ao projeto remoto nesta entrega.
+Execute no SQL Editor do Supabase o arquivo `supabase/migrations/20261005195916_analise_resultados.sql`, depois das migrações anteriores. A migração ainda não foi aplicada ao projeto remoto nesta entrega.
 
-A integração usa a `OPENAI_API_KEY` já configurada no servidor. O modelo segue `OPENAI_ANALYSIS_MODEL`, depois `OPENAI_MODEL`, com padrão `gpt-4.1-mini-2025-04-14`. Não é necessária chave service_role.
+A integração usa a `ANTHROPIC_API_KEY` configurada no servidor. O modelo segue `ANTHROPIC_ANALYSIS_MODEL`, depois `ANTHROPIC_MODEL`, com padrão `claude-opus-5-5`. A análise usa o analista sênior do tipo da pesquisa (veja [Preparação e questionário](QUESTIONARIO.md)); Personalizada usa o analista genérico. Não é necessária chave service_role.
 
 ## Testar com a Café Aurora
 
@@ -29,6 +29,6 @@ A integração usa a `OPENAI_API_KEY` já configurada no servidor. O modelo segu
 
 ## Validação
 
-45 testes locais passaram, incluindo permissões, persistência, concorrência, recuperação de falhas e reutilização. Build de produção, lint e TypeScript também passaram. Uma chamada real à OpenAI foi validada usando sete respostas sintéticas separadas dos dados do usuário.
+45 testes locais passaram, incluindo permissões, persistência, concorrência, recuperação de falhas e reutilização. Build de produção, lint e TypeScript também passaram. A troca do provedor para o Claude foi validada apenas com testes simulados: ainda falta uma chamada real com uma `ANTHROPIC_API_KEY`, que não estava disponível no ambiente de desenvolvimento.
 
 A migração e o fluxo com as respostas reais da conta ainda precisam ser verificados no Supabase remoto. A CLI não possui credencial administrativa disponível para aplicar a migração ou executar Advisors. Não houve verificação visual em navegador nesta sessão.

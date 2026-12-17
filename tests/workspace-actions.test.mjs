@@ -8,7 +8,7 @@ import * as configuration from '../src/lib/research-configuration.ts'
 
 const source = await readFile(new URL('../src/app/pesquisas/workspace-actions.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
-function harness({ user = { id: 'owner' }, result = { data: { revision: 4 }, error: null } } = {}) {
+function harness({ user = { id: 'owner' }, result = { data: { revisao: 4 }, error: null } } = {}) {
   const writes = [], filters = []
   const query = { eq: (...args) => { filters.push(args); return query }, in: (column, values) => { assert.equal(column, 'status'); assert.deepEqual(values, ['rascunho', 'questionario', 'configuracao']); return query }, select: () => query, maybeSingle: async () => result }
   const client = { auth: { getUser: async () => ({ data: { user } }) }, from: () => ({ update: value => { writes.push(value); return query } }) }
@@ -38,7 +38,9 @@ test('configuration save writes UTC dates with owner and revision filters', asyn
   assert.equal(h.writes[0].inicio_em, null)
   assert.equal(h.writes[0].status, 'configuracao')
   assert.equal(h.writes[0].meta_respostas, 100)
-  assert.deepEqual(h.filters, [['id', id], ['user_id', 'owner'], ['revision', 3]])
+  assert.equal(h.writes[0].inicio_modo, 'imediato', 'the database stores the start mode in Portuguese')
+  assert.equal(h.writes[0].recompensa, 'nenhuma')
+  assert.deepEqual(h.filters, [['id', id], ['usuario_id', 'owner'], ['revisao', 3]])
 })
 
 test('server rejects invalid transitions and incomplete completion before writing', async () => {
@@ -66,4 +68,12 @@ test('older database can keep saving questionnaire without new columns', async (
   const h = harness()
   assert.equal((await h.save({ ...workspace, step: 'questionario', configuration: undefined })).revision, 4)
   assert.equal('inicio_modo' in h.writes[0], false)
+})
+
+test('scheduled start is written with the Portuguese database value', async () => {
+  const h = harness()
+  const scheduled = { ...workspace, configuration: { ...workspace.configuration, startMode: 'scheduled', startsAt: '2099-10-01T09:00' } }
+  assert.deepEqual(await h.save(scheduled, true), { revision: 4 })
+  assert.equal(h.writes[0].inicio_modo, 'agendado')
+  assert.equal(h.writes[0].inicio_em, '2099-10-01T12:00:00.000Z')
 })

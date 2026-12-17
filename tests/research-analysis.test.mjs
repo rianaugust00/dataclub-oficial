@@ -36,22 +36,27 @@ test('analysis validation rejects invented evidence and themes based on numeric 
   assert.throws(()=>parseAnalysisReport({...report,limitations:[]},input.evidence))
 })
 const source=await readFile(new URL('../src/lib/research-analysis-ai.ts',import.meta.url),'utf8')
-const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll("'./research-analysis'",JSON.stringify(new URL('../src/lib/research-analysis.ts',import.meta.url).href))
+const href=path=>JSON.stringify(new URL(path,import.meta.url).href)
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+  .replaceAll("'./research-analysis'",href('../src/lib/research-analysis.ts')).replaceAll("'./claude'",href('./helpers/claude-stub.mjs')).replaceAll("'./analysts'",href('../src/lib/analysts.ts'))
 const {generateResearchAnalysis}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'))
-test('provider request uses structured output and returns a validated report; failures are rejected',async()=>{
-  const original=globalThis.fetch
-  try{
-    globalThis.fetch=async(url,options)=>{
-      assert.equal(url,'https://api.openai.com/v1/responses')
-      const body=JSON.parse(options.body)
-      assert.equal(body.store,false);assert.equal(body.text.format.strict,true)
-      assert.equal(JSON.parse(body.input).coverage.isTest,true)
-      return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(report)}]}]})
-    }
-    assert.deepEqual(await generateResearchAnalysis(input,'test-model'),report)
-    for(const response of [Response.json({status:'incomplete'}),Response.json({status:'completed',output:[]}),Response.json({}, {status:429})]) {
-      globalThis.fetch=async()=>response
-      await assert.rejects(generateResearchAnalysis(input,'test-model'))
-    }
-  }finally{globalThis.fetch=original}
+test('analysis request uses the type analyst and structured output, and returns a validated report',async()=>{
+  const calls=[]
+  globalThis.__claudeCall=async request=>{calls.push(request);return report}
+  assert.deepEqual(await generateResearchAnalysis(input,'test-model','Colaboradores'),report)
+  const [request]=calls
+  assert.equal(request.model,'test-model');assert.equal(request.input.coverage.isTest,true)
+  assert.equal(request.schema.additionalProperties,false)
+  assert.match(request.system,/Use exclusivamente as evidências fornecidas/)
+  assert.match(request.system,/clima e experiência de colaboradores/)
+  assert.match(request.system,/Não reproduza nem sugira reconhecer pessoas/)
+  await generateResearchAnalysis(input,'test-model')
+  assert.match(calls[1].system,/analista sênior de pesquisa/)
+  assert.equal(calls[1].system.includes('clima e experiência de colaboradores'),false)
+})
+test('invalid provider output and provider failures are rejected, never stored as an analysis',async()=>{
+  globalThis.__claudeCall=async()=>({...report,findings:[{...report.findings[0],evidenceIds:['invented']}]})
+  await assert.rejects(generateResearchAnalysis(input,'test-model','Satisfação'))
+  globalThis.__claudeCall=async()=>{throw new Error('provider_error')}
+  await assert.rejects(generateResearchAnalysis(input,'test-model','Satisfação'),/provider_error/)
 })

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { RESEARCH_TYPES, createDraftId, parseDraft } from '@/lib/research-draft'
 import { briefIssues, BRIEF_LIMITS, moveQuestion, parseBrief, parseQuestions, questionnaireErrors, reviewQuestionnaire, starterQuestions, type Brief, type Question, type Workspace } from '@/lib/questionnaire'
+import type { QuestionnaireReview, ReviewIssue } from '@/lib/questionnaire-review-ai'
 import { saveWorkspace } from '../workspace-actions'
 import QuestionCard from './question-card'
 import QuestionnairePreview from './questionnaire-preview'
@@ -11,6 +12,8 @@ import { configurationIssues, EMPTY_CONFIGURATION, parseConfiguration } from '@/
 import ui from '@/components/forms.module.css'
 import css from './workspace.module.css'
 
+type ReviewView = Omit<QuestionnaireReview, 'issues'> & { issues: (ReviewIssue & { id: string | null })[] }
+
 export default function ResearchEditor({ initial, userId, aiAvailable, configurationAvailable, publicationAvailable }: { initial: Workspace; userId: string; aiAvailable: boolean; configurationAvailable: boolean; publicationAvailable: boolean }) {
   const router = useRouter()
   const [draft, setDraft] = useState(initial)
@@ -18,6 +21,8 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
   const [saving, setSaving] = useState(false)
   const [transitioning, setTransitioning] = useState(false)
   const [generating, setGenerating] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  const [review, setReview] = useState<ReviewView | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [localError, setLocalError] = useState(false)
@@ -156,11 +161,31 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
       const body = await response.json()
       const result = parseQuestions(body.questions)
       if (!response.ok || !result?.length) { setError(body.error || 'Não foi possível gerar um questionário válido.'); return }
-      setUndo(draft.questions)
+      setUndo(draft.questions); setReview(null)
       setDraft(previous => ({ ...previous, questions: result }))
       setNotice('Questionário gerado por IA. Revise as perguntas antes de usar.')
     } catch { setError('Não foi possível gerar agora. As perguntas atuais foram preservadas.') }
     finally { setGenerating(false) }
+  }
+  async function reviewWithAI() {
+    setReviewing(true); setError(''); setNotice('')
+    try {
+      if (!await persist()) return
+      const sent = current.current.questions
+      const response = await fetch('/api/pesquisas/' + draft.id + '/revisar', { method: 'POST' })
+      const body = await response.json()
+      if (!response.ok || !body.review) { setError(body.error || 'Não foi possível revisar agora.'); return }
+      const result = body.review as QuestionnaireReview
+      setReview({ ...result, issues: result.issues.map(issue => ({ ...issue, id: issue.question > 0 ? sent[issue.question - 1]?.id ?? null : null })) })
+    } catch { setError('Não foi possível revisar agora. Suas perguntas foram preservadas.') }
+    finally { setReviewing(false) }
+  }
+  function applyRewrite(issue: ReviewIssue & { id: string | null }) {
+    if (!issue.id || !issue.rewrite) return
+    setUndo(draft.questions)
+    questions(draft.questions.map(q => q.id === issue.id ? { ...q, title: issue.rewrite } : q))
+    setReview(previous => previous && { ...previous, issues: previous.issues.filter(item => item !== issue) })
+    setNotice('Redação aplicada. Você pode desfazer na barra acima da lista.')
   }
   const issues = questionnaireErrors(draft.questions)
   const warnings = reviewQuestionnaire(draft.questions)
@@ -194,7 +219,7 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     {localError && <p role="alert" className={ui.hint}>O navegador não permitiu guardar uma cópia local. Salve na conta antes de sair.</p>}
     {(backup || conflict) && <div className={css.toolbar}><button className={css.outline} onClick={downloadBackup}>Baixar cópia das alterações</button>{backup && <button className={ui.secondary} onClick={() => { setBackup(null); setNotice('') }}>Continuar com a versão atual</button>}</div>}
 
-    <fieldset className={css.editorFieldset} disabled={!ready || generating || transitioning || conflict}>
+    <fieldset className={css.editorFieldset} disabled={!ready || generating || reviewing || transitioning || conflict}>
     {draft.step === 'rascunho' ? <div className={ui.card}>
       <div className={ui.form}>
         <p className={ui.hint}>Os campos com * são necessários para criar o questionário.</p>
@@ -243,6 +268,27 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
         <button type="button" className={css.outline} disabled={draft.questions.length >= 30} onClick={() => questions([...draft.questions, { id: createDraftId(), title: '', type: 'single', required: true, options: ['', ''] }])}>+ Adicionar pergunta</button>
         <button type="button" className={ui.primary} disabled={saving || !configurationAvailable} onClick={configure}>Salvar e continuar →</button>
       </div>
+      <div className={ui.card}>
+        <p className={ui.label}>Revisão do analista sênior</p>
+        <p className={ui.hint}>{aiAvailable ? 'A IA lê o objetivo e as perguntas, aponta problemas de formulação e lacunas em relação ao que você quer descobrir, e sugere uma redação melhor. O objetivo e as perguntas são enviados à IA.' : 'A revisão por IA ainda não está habilitada neste ambiente.'}</p>
+        <div className={css.actions}>
+          <button type="button" className={ui.primary} disabled={!aiAvailable || saving || reviewing || !draft.questions.length || !!issues.length} onClick={reviewWithAI}>{reviewing ? 'Revisando perguntas…' : 'Revisar com IA'}</button>
+        </div>
+      </div>
+      {review && <aside className={css.alerts} aria-label="Resultado da revisão por IA">
+        <h3>Revisão do analista sênior</h3>
+        <p>{review.summary}</p>
+        {review.issues.length > 0 ? <ul>{review.issues.map((issue, i) => {
+          const position = issue.id ? draft.questions.findIndex(q => q.id === issue.id) : -1
+          const label = issue.question === 0 ? 'Questionário' : position >= 0 ? 'Pergunta ' + (position + 1) : 'Pergunta removida'
+          return <li key={i}>
+            <strong>{label} · gravidade {issue.severity === 'media' ? 'média' : issue.severity}.</strong> {issue.problem} <em>{issue.suggestion}</em>
+            {issue.rewrite && position >= 0 && <>{' '}<button type="button" className={css.outline} onClick={() => applyRewrite(issue)}>Usar esta redação</button><br /><span className={ui.hint}>“{issue.rewrite}”</span></>}
+          </li>
+        })}</ul> : <p>Nenhum problema encontrado nas perguntas.</p>}
+        {review.gaps.length > 0 && <><h3>O que ainda não está coberto</h3><ul>{review.gaps.map((gap, i) => <li key={i}>{gap}</li>)}</ul></>}
+        <p>Sugestões de IA; revise antes de decidir. Se você alterar muitas perguntas, peça uma nova revisão.</p>
+      </aside>}
       {(issues.length > 0 || warnings.length > 0) && <aside className={css.alerts}><h3>Revisão automática por regras</h3><p>Orientações iniciais; não substituem uma revisão metodológica.</p><ul>{[...issues, ...warnings].map((warning, i) => <li key={i}>{warning}</li>)}</ul></aside>}
       <p className={ui.note}>As perguntas são salvas automaticamente. Ao continuar, você define o período e a meta da pesquisa.</p>
     </>}

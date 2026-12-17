@@ -23,7 +23,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
     if (!body || typeof body.submission !== 'string' || !UUID_PATTERN.test(body.submission) || !body.answers || typeof body.answers !== 'object' || Array.isArray(body.answers)) return reply({ error: 'Respostas inválidas.' }, 400)
-    const { data, error } = await createPublicClient().rpc('submit_response', { p_token: token, p_submission: body.submission, p_answers: body.answers })
+    const { data, error } = await createPublicClient().rpc('enviar_resposta', { p_token: token, p_envio: body.submission, p_respostas: body.answers })
     if (error) {
       if (error.message.includes('unavailable')) return reply({ error: 'Esta pesquisa não está recebendo respostas. Ela pode ainda não ter começado ou já ter sido encerrada.' }, 409)
       if (error.message.includes('invalid_answers') || error.message.includes('required_answer')) return reply({ error: 'Confira as perguntas obrigatórias e as alternativas selecionadas.' }, 400)

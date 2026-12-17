@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { UUID_PATTERN } from '@/lib/research-draft'
 import { briefIssues, parseBrief } from '@/lib/questionnaire'
 import { generateQuestionnaire } from '@/lib/questionnaire-ai'
+import { claudeConfigured, questionnaireModel } from '@/lib/claude'
+import { finishAiUse, startAiUse } from '@/lib/ai-usage'
 import { isSameOriginRequest } from '@/lib/request-origin'
 
 export const runtime = 'nodejs'
@@ -15,19 +17,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return reply({ error: 'Entre na sua conta para gerar o questionário.' }, 401)
-  const { data, error } = await supabase.from('pesquisas').select('*').eq('id', id).eq('user_id', user.id).maybeSingle()
+  const { data, error } = await supabase.from('pesquisas').select('*').eq('id', id).eq('usuario_id', user.id).maybeSingle()
   if (error) return reply({ error: 'Não foi possível carregar sua pesquisa.' }, 503)
   if (!data) return reply({ error: 'Pesquisa não encontrada.' }, 404)
-  if (data.published_at) return reply({ error: 'Esta pesquisa já foi publicada. Crie uma cópia para gerar novas perguntas.' }, 409)
+  if (data.publicada_em) return reply({ error: 'Esta pesquisa já foi publicada. Crie uma cópia para gerar novas perguntas.' }, 409)
   const brief = parseBrief({ name: data.nome, company: data.empresa, audience: data.publico, region: data.regiao, target: data.meta_respostas, context: data.contexto, decisions: data.decisoes })
   if (!brief || briefIssues(brief, data.objetivo).length) return reply({ error: 'Salve o nome, o objetivo e o público da pesquisa antes de gerar.' }, 400)
-  if (!process.env.OPENAI_API_KEY) return reply({ error: 'A geração por IA ainda não está habilitada. Você pode usar o modelo inicial e editar as perguntas.' }, 503)
-  const { error: limitError } = await supabase.from('research_ai_requests').insert({ user_id: user.id })
+  if (!claudeConfigured()) return reply({ error: 'A geração por IA ainda não está habilitada. Você pode usar o modelo inicial e editar as perguntas.' }, 503)
+  const { id: useId, error: limitError } = await startAiUse(supabase, user.id, 'geracao', questionnaireModel())
   if (limitError) return reply({ error: limitError.code === 'P0001' ? 'Você atingiu o limite de 10 gerações por hora. Tente novamente mais tarde.' : 'A geração está temporariamente indisponível.' }, limitError.code === 'P0001' ? 429 : 503)
+  let usage: { input: number; output: number } | undefined
   try {
-    const questions = await generateQuestionnaire(brief, data.tipo, data.objetivo)
+    const questions = await generateQuestionnaire(brief, data.tipo, data.objetivo, value => { usage = value })
     return reply({ questions })
   } catch {
     return reply({ error: 'Não foi possível gerar agora. Suas perguntas atuais foram preservadas. Tente novamente ou use o modelo inicial.' }, 502)
+  } finally {
+    await finishAiUse(supabase, useId, usage)
   }
 }

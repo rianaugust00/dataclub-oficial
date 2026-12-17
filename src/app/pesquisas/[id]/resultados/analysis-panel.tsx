@@ -5,14 +5,14 @@ import type { AnalysisReport, Evidence, AnalysisCoverage } from '@/lib/research-
 import ui from '@/components/forms.module.css'
 import css from '../workspace.module.css'
 
-export type SavedAnalysis={status:'generating'|'ready'|'failed';started_at:string;completed_at:string|null;response_count:number;include_text:boolean;is_test:boolean;report:AnalysisReport|null;evidence:Evidence[]|null;coverage:AnalysisCoverage|null}
+export type SavedAnalysis={status:'gerando'|'pronta'|'falhou';started_at:string;completed_at:string|null;response_count:number;include_text:boolean;is_test:boolean;report:AnalysisReport|null;evidence:Evidence[]|null;coverage:AnalysisCoverage|null}
 export default function AnalysisPanel({id,initial,available,hasResponses,aiAvailable}:{id:string;initial:SavedAnalysis|null;available:boolean;hasResponses:boolean;aiAvailable:boolean}) {
   const [analysis,setAnalysis]=useState(initial)
   const [pending,setPending]=useState(false)
   const [includeText,setIncludeText]=useState(initial?.include_text??false)
   const [isTest,setIsTest]=useState(initial?.is_test??false)
   const [error,setError]=useState('')
-  const generating=analysis?.status==='generating' && Date.now()-Date.parse(analysis.started_at)<180000
+  const generating=analysis?.status==='gerando' && Date.now()-Date.parse(analysis.started_at)<180000
   const waiting=pending||generating
   useEffect(()=>{
     if(!waiting) return
@@ -24,13 +24,13 @@ export default function AnalysisPanel({id,initial,available,hasResponses,aiAvail
       try {
         const response=await fetch('/api/pesquisas/'+id+'/analise',{cache:'no-store',signal:controller.signal})
         const body=await response.json()
-        if(response.ok && body.analysis) {setAnalysis(body.analysis); if(body.analysis.status!=='generating') setPending(false)}
+        if(response.ok && body.analysis) {setAnalysis(body.analysis); if(body.analysis.status!=='gerando') setPending(false)}
       } catch { /* The original request or a manual retry can recover. */ }
       finally {loading=false}
     },5000)
     return ()=>{window.clearInterval(timer);controller.abort()}
   },[id,waiting])
-  const report=analysis?.status==='ready'?analysis.report:null
+  const report=analysis?.status==='pronta'?analysis.report:null
   const evidence=analysis?.evidence||[]
   const sources=(ids:string[])=><details className={css.analysisEvidence}><summary>Conferir evidências</summary>{ids.map(ref=>{
     const item=evidence.find(e=>e.id===ref)
@@ -55,10 +55,10 @@ export default function AnalysisPanel({id,initial,available,hasResponses,aiAvail
       {!available ? <p role="alert" className={ui.hint}>Aplique a migração de análise no Supabase para habilitar a geração.</p> : !hasResponses ? <p className={ui.hint}>Não há respostas para analisar.</p> : <>
         <fieldset className={css.editorFieldset} disabled={waiting}>
           <label className={css.check}><input type="checkbox" checked={includeText} onChange={e=>setIncludeText(e.target.checked)} />Incluir respostas abertas na análise</label>
-          <p className={ui.hint}>Objetivo, decisões, perguntas e indicadores serão enviados à OpenAI. Ao incluir comentários, revise-os antes para evitar dados pessoais. E-mails, telefones e documentos comuns são filtrados, mas a filtragem não garante anonimização completa.</p>
+          <p className={ui.hint}>Objetivo, decisões, perguntas e indicadores serão enviados à Anthropic (Claude), que processa o conteúdo para gerar a análise. Ao incluir comentários, revise-os antes para evitar dados pessoais. E-mails, telefones e documentos comuns são filtrados, mas a filtragem não garante anonimização completa.</p>
           <label className={css.check}><input type="checkbox" checked={isTest} onChange={e=>setIsTest(e.target.checked)} />Esta pesquisa usa dados fictícios para teste</label>
         </fieldset>
-        {(analysis?.status==='failed' || (analysis?.status==='generating' && !generating)) && <p role="status" className={ui.hint}>A tentativa anterior não foi concluída. Você pode tentar novamente.</p>}
+        {(analysis?.status==='falhou' || (analysis?.status==='gerando' && !generating)) && <p role="status" className={ui.hint}>A tentativa anterior não foi concluída. Você pode tentar novamente.</p>}
         <button className={ui.primary} disabled={waiting||!aiAvailable} onClick={async()=>{
           setPending(true);setError('')
           try {
@@ -66,12 +66,12 @@ export default function AnalysisPanel({id,initial,available,hasResponses,aiAvail
             const body=await response.json()
             if(!response.ok){setError(body.error||'Não foi possível gerar.');return}
             if(body.analysis)setAnalysis(body.analysis)
-            else if(body.pending)setAnalysis({status:'generating',started_at:new Date().toISOString(),completed_at:null,response_count:0,include_text:includeText,is_test:isTest,report:null,evidence:null,coverage:null})
+            else if(body.pending)setAnalysis({status:'gerando',started_at:new Date().toISOString(),completed_at:null,response_count:0,include_text:includeText,is_test:isTest,report:null,evidence:null,coverage:null})
           } catch {setError('A conexão foi interrompida. Atualize a página para consultar o resultado antes de tentar novamente.')}
           finally {setPending(false)}
         }}>{waiting?'Analisando respostas…':'Gerar análise com IA'}</button>
         {waiting && <p role="status" className={ui.hint}>Estamos preparando a análise e salvando o resultado. Você pode voltar a esta página para acompanhar.</p>}
-        {!aiAvailable && <p className={ui.hint}>Configure a chave da OpenAI no servidor para gerar a análise.</p>}
+        {!aiAvailable && <p className={ui.hint}>Configure a chave da Anthropic (ANTHROPIC_API_KEY) no servidor para gerar a análise.</p>}
       </>}
       {error && <p role="alert" className={ui.feedback+' '+ui.error}>{error}</p>}
     </div>}

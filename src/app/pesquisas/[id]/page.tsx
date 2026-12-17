@@ -2,8 +2,9 @@ import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { UUID_PATTERN } from '@/lib/research-draft'
 import ResearchEditor from './research-editor'
+import { claudeConfigured } from '@/lib/claude'
 import { EMPTY_BRIEF, parseQuestions } from '@/lib/questionnaire'
-import { EMPTY_CONFIGURATION, toConfigurationTime } from '@/lib/research-configuration'
+import { EMPTY_CONFIGURATION, startModeFromDb, toConfigurationTime } from '@/lib/research-configuration'
 
 export default async function ResearchDetail({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient()
@@ -12,15 +13,15 @@ export default async function ResearchDetail({ params }: { params: Promise<{ id:
   const { id } = await params
   if (!UUID_PATTERN.test(id)) notFound()
   const { data, error } = await supabase.from('pesquisas').select('*')
-    .eq('id', id).eq('user_id', user.id).maybeSingle()
+    .eq('id', id).eq('usuario_id', user.id).maybeSingle()
   if (error) return <p role="alert">Não foi possível carregar a pesquisa. Atualize a página para tentar novamente.</p>
   if (!data) notFound()
-  if (data.published_at) redirect('/pesquisas/' + id + '/respostas')
-  if (data.revision === undefined) return <p role="alert">A atualização do editor ainda precisa ser aplicada ao banco de dados. Seu rascunho está preservado. Execute a migração de preparação e questionário e atualize esta página.</p>
-  return <ResearchEditor key={user.id + ':' + data.id} userId={user.id} publicationAvailable={data.public_token !== undefined} configurationAvailable={data.inicio_modo !== undefined} aiAvailable={Boolean(process.env.OPENAI_API_KEY)} initial={{
-    id: data.id, type: data.tipo, objective: data.objetivo, revision: data.revision,
+  if (data.publicada_em) redirect('/pesquisas/' + id + '/respostas')
+  if (data.revisao === undefined) return <p role="alert">A atualização do editor ainda precisa ser aplicada ao banco de dados. Seu rascunho está preservado. Execute a migração de preparação e questionário e atualize esta página.</p>
+  return <ResearchEditor key={user.id + ':' + data.id} userId={user.id} publicationAvailable={data.token_publico !== undefined} configurationAvailable={data.inicio_modo !== undefined} aiAvailable={claudeConfigured()} initial={{
+    id: data.id, type: data.tipo, objective: data.objetivo, revision: data.revisao,
     step: data.status === 'configuracao' ? 'configuracao' : data.status === 'questionario' ? 'questionario' : 'rascunho',
-    configuration: { ...EMPTY_CONFIGURATION, startMode: data.inicio_modo || 'immediate', startsAt: toConfigurationTime(data.inicio_em), endsAt: toConfigurationTime(data.fim_em) },
+    configuration: { ...EMPTY_CONFIGURATION, startMode: startModeFromDb(data.inicio_modo), startsAt: toConfigurationTime(data.inicio_em), endsAt: toConfigurationTime(data.fim_em) },
     brief: { ...EMPTY_BRIEF, name: data.nome, company: data.empresa, audience: data.publico, region: data.regiao, target: data.meta_respostas, context: data.contexto, decisions: data.decisoes },
     questions: parseQuestions(data.perguntas) || [],
   }} />

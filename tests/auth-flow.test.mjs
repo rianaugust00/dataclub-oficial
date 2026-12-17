@@ -14,6 +14,7 @@ test('auth redirects reject external URLs, encoded paths and arrays', () => {
     assert.equal(safeAuthNext(value), '/pesquisas')
   }
   assert.equal(safeAuthNext('/pesquisas/continuar'), '/pesquisas/continuar')
+  assert.equal(safeAuthNext('/pesquisas/nova'), '/pesquisas/nova')
 })
 
 test('draft validation preserves ID for safe retries and normalizes the objective', () => {
@@ -30,7 +31,7 @@ test('draft validation rejects malformed IDs, unsupported types and empty or ove
 })
 
 test('draft input cannot supply the database owner or status', () => {
-  const parsed = parseDraft({ ...draft, user_id: 'someone-else', status: 'publicado' })
+  const parsed = parseDraft({ ...draft, usuario_id: 'someone-else', status: 'publicado' })
   assert.deepEqual(Object.keys(parsed).sort(), ['id', 'objective', 'type'])
 })
 

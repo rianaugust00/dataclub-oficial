@@ -2,13 +2,50 @@
 
 As variáveis públicas estão em `.env.local` (ignorado pelo Git). Reinicie o Next.js após alterá-las. Nunca use uma chave secret ou service_role nas variáveis NEXT_PUBLIC.
 
-## 1. Criar a tabela
+## 1. Criar o banco
 
-No SQL Editor do projeto Supabase, execute uma vez o conteúdo de:
+No SQL Editor do projeto Supabase, execute **as 6 migrações, uma por vez e nesta ordem** (a ordem do nome do arquivo):
 
-`supabase/migrations/202610010001_create_research.sql`
+| # | Arquivo | O que cria |
+|---|---|---|
+| 1 | `20261001000100_criar_pesquisas.sql` | Tabela `pesquisas`, RLS de dono e gatilho de atualização |
+| 2 | `20261001170336_espaco_questionario.sql` | Briefing, perguntas, controle de revisão e a tabela `usos_ia` (limite e custo da IA) |
+| 3 | `20261001180607_configuracao_pesquisa.sql` | Período, modo de início e meta |
+| 4 | `20261005182742_publicacao_e_respostas.sql` | Publicação, link público, `respostas_pesquisa` e as funções de coleta |
+| 5 | `20261005192340_exclusao_pesquisa.sql` | Exclusão de pesquisa (só depois de encerrada) |
+| 6 | `20261005195916_analise_resultados.sql` | Tabela `analises_pesquisa` e as funções da análise por IA |
 
-A migração cria a tabela pesquisas, valida os campos e habilita Row Level Security. Apenas o dono autenticado pode ler, criar ou editar sua pesquisa. Não concede acesso anônimo nem permite mudar o dono, status ou datas pelo cliente.
+Execute em um projeto **vazio**. As migrações descrevem o estado final do banco e não são incrementais sobre versões anteriores. Não use um projeto que já recebeu as migrações com os nomes antigos em inglês (`research_responses`, `publish_research`...): crie outro ou apague as tabelas e funções antes.
+
+Depois de aplicar, rode os Security Advisors (painel do Supabase, ou `supabase db advisors` na CLI) e corrija qualquer alerta.
+
+### Mapa do esquema
+
+Todos os nomes de tabelas, colunas, funções e valores de status estão em **português**. Ficam em inglês apenas os códigos de erro das funções (`published_locked`, `stale_revision`...), que o app traduz para o usuário, e as chaves dentro dos JSON (`questions`, `title`, `options`...), que fazem parte do contrato com o app e com a IA.
+
+| Tabela | Papel |
+|---|---|
+| `pesquisas` | Briefing, perguntas (`perguntas`, JSON), configuração, estado de publicação e `revisao` (controle de edições simultâneas). Dono em `usuario_id`. |
+| `respostas_pesquisa` | Uma linha por envio; `envio_id` evita duplicar a mesma submissão. Respostas em `respostas` (JSON). |
+| `analises_pesquisa` | Uma análise por pesquisa (`gerando`, `pronta` ou `falhou`), com relatório, evidências e cobertura. |
+| `usos_ia` | Cada uso de IA (`geracao`, `revisao`, `analise`) com modelo e tokens. Serve de limite (10 por hora por conta) e de controle de custo. |
+
+Funções chamadas pelo app: `publicar_pesquisa`, `encerrar_pesquisa`, `duplicar_pesquisa`, `excluir_pesquisa`, `resultados_pesquisa`, `iniciar_analise`, `concluir_analise` (donos autenticados) e `pesquisa_publica`, `enviar_resposta` (acesso anônimo com o token público). A lógica fica no esquema `dataclub_private`, com wrappers finos no `public`.
+
+Estados da pesquisa: `rascunho` → `questionario` → `configuracao` → `publicada`. Depois de publicada, nenhum campo muda (só o encerramento), e a exclusão exige encerramento antes.
+
+### Exclusão de conta
+
+Apagar um usuário em `auth.users` remove em cascata suas pesquisas, respostas, análises e registros de uso, inclusive uma coleta ainda em andamento. O app não tem a chave `service_role`; por isso, a exclusão de conta feita pelo próprio usuário precisa de um passo no servidor com essa chave (ou o painel do Supabase) e ainda não existe como tela.
+
+### Custo da IA
+
+```sql
+select tipo, modelo, count(*) usos, sum(tokens_entrada) entrada, sum(tokens_saida) saida
+from public.usos_ia where criado_em > now() - interval '30 days' group by 1, 2;
+```
+
+(Rode como administrador no SQL Editor; usuários comuns só enxergam os próprios registros.)
 
 ## 2. Configurar autenticação
 

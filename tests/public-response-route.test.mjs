@@ -32,7 +32,7 @@ test('public response route uses narrow anonymous RPC and returns an uncached re
   assert.equal(response.status,200)
   assert.equal(response.headers.get('cache-control'),'no-store')
   assert.deepEqual(await response.json(),{receipt:submission})
-  assert.deepEqual(h.calls,[['submit_response',{p_token:token,p_submission:submission,p_answers:{}}]])
+  assert.deepEqual(h.calls,[['enviar_resposta',{p_token:token,p_envio:submission,p_respostas:{}}]])
 })
 test('cross-origin, malformed, oversized and invalid media requests never reach the database', async () => {
   for(const [req,status] of [

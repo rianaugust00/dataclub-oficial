@@ -8,7 +8,7 @@ export async function deleteResearch(id: string, confirmed: boolean): Promise<{ 
   const client = await createClient()
   const { data: { user } } = await client.auth.getUser()
   if (!user) return { error: 'Entre novamente na sua conta para excluir a pesquisa.' }
-  const { error } = await client.rpc('delete_research', { p_id: id })
+  const { error } = await client.rpc('excluir_pesquisa', { p_id: id })
   if (error) {
     if (error.message.includes('close_before_delete')) return { error: 'Encerre primeiro a pesquisa em andamento ou agendada antes de excluí-la.', mustClose: true }
     if (error.code === 'PGRST202' || error.code === '42883') return { error: 'A exclusão ainda precisa ser habilitada. Aplique a migração de exclusão no Supabase.' }

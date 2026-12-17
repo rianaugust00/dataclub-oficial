@@ -5,6 +5,7 @@ import { UUID_PATTERN } from '@/lib/research-draft'
 import { collectionState, formatResearchDate, type ResearchResults } from '@/lib/publication'
 import { parseQuestions, TYPE_LABELS } from '@/lib/questionnaire'
 import { scaleAverage } from '@/lib/research-analysis'
+import { claudeConfigured } from '@/lib/claude'
 import AnalysisPanel, { type SavedAnalysis } from './analysis-panel'
 import ui from '@/components/forms.module.css'
 import css from '../workspace.module.css'
@@ -15,21 +16,21 @@ export default async function ResultsPage({params}:{params:Promise<{id:string}>}
   const client=await createClient()
   const {data:{user}}=await client.auth.getUser()
   if(!user)redirect('/login')
-  const {data:research,error}=await client.from('pesquisas').select('*').eq('id',id).eq('user_id',user.id).maybeSingle()
+  const {data:research,error}=await client.from('pesquisas').select('*').eq('id',id).eq('usuario_id',user.id).maybeSingle()
   if(error)return <p role="alert">Não foi possível carregar os resultados.</p>
   if(!research)notFound()
   if(collectionState(research)!=='closed')return <div className={ui.editor}><h1 className={ui.title}>Resultados disponíveis após o encerramento</h1><p className={ui.description}>Encerre a coleta para analisar o conjunto final de respostas.</p><Link className={css.returnLink} href={'/pesquisas/'+id+'/respostas'}>Voltar à coleta →</Link></div>
-  const {data:raw,error:resultsError}=await client.rpc('research_results',{p_id:id})
+  const {data:raw,error:resultsError}=await client.rpc('resultados_pesquisa',{p_id:id})
   if(resultsError||!raw)return <p role="alert">Não foi possível calcular os resultados. Tente novamente.</p>
   const results=raw as ResearchResults
-  const {data:analysis,error:analysisError}=await client.from('research_analyses').select('status,started_at,completed_at,response_count,include_text,is_test,report,evidence,coverage').eq('research_id',id).eq('user_id',user.id).maybeSingle()
+  const {data:analysis,error:analysisError}=await client.from('analises_pesquisa').select('status,started_at:iniciada_em,completed_at:concluida_em,response_count:total_respostas,include_text:incluir_texto,is_test:eh_teste,report:relatorio,evidence:evidencias,coverage:cobertura').eq('pesquisa_id',id).eq('usuario_id',user.id).maybeSingle()
   const questions=parseQuestions(research.perguntas)||[]
   return <div className={ui.editor}>
     <Link className={css.returnLink} href="/pesquisas">← Minhas pesquisas</Link>
     <header className={ui.editorHeader}><p className={css.eyebrow}>Da coleta às decisões</p><h1 className={ui.title}>Resultados · {research.nome}</h1></header>
     <nav className={css.toolbar} aria-label="Pesquisa"><Link className={css.outline} href={'/pesquisas/'+id+'/respostas'}>Respostas individuais</Link><a className={css.outline} href="#ai-heading">Análise por IA</a></nav>
     <section className={css.configurationSummary}><h2 className={css.sectionTitle}>Objetivo da pesquisa</h2><p className={css.analysisText}>{research.objetivo}</p><dl className={css.summaryList}>
-      <div><dt>Respostas</dt><dd className={css.responseTotal}>{results.total}</dd></div><div><dt>Perguntas</dt><dd>{questions.length}</dd></div><div><dt>Encerramento</dt><dd>{formatResearchDate(research.closed_at||research.fim_em)}</dd></div>
+      <div><dt>Respostas</dt><dd className={css.responseTotal}>{results.total}</dd></div><div><dt>Perguntas</dt><dd>{questions.length}</dd></div><div><dt>Encerramento</dt><dd>{formatResearchDate(research.encerrada_em||research.fim_em)}</dd></div>
     </dl></section>
     {results.total>0 && results.total<30 && <p className={ui.feedback}>Há apenas {results.total} respostas. Interprete os resultados como exploratórios; eles não demonstram o comportamento de todos os clientes.</p>}
     <section className={css.stack} aria-labelledby="metrics-heading"><h2 id="metrics-heading" className={css.sectionTitle}>Indicadores calculados</h2><p className={ui.hint}>Todas as respostas da coleta. Percentuais por pergunta respondida; múltipla escolha pode ultrapassar 100%. Esses números são calculados pelo sistema.</p>
@@ -44,6 +45,6 @@ export default async function ResultsPage({params}:{params:Promise<{id:string}>}
           })}</article>
       })}
     </section>
-    <AnalysisPanel id={id} initial={analysis as SavedAnalysis|null} available={!analysisError} hasResponses={results.total>0} aiAvailable={Boolean(process.env.OPENAI_API_KEY)} />
+    <AnalysisPanel id={id} initial={analysis as SavedAnalysis|null} available={!analysisError} hasResponses={results.total>0} aiAvailable={claudeConfigured()} />
   </div>
 }

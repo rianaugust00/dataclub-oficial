@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { parseDraft } from '@/lib/research-draft'
 import { briefIssues, parseBrief, parseQuestions, questionnaireErrors, type Workspace } from '@/lib/questionnaire'
-import { configurationInstant, configurationIssues, parseConfiguration } from '@/lib/research-configuration'
+import { configurationInstant, configurationIssues, parseConfiguration, REWARD_DB, startModeToDb } from '@/lib/research-configuration'
 
 export async function saveWorkspace(input: Omit<Workspace, 'configuration'> & { configuration?: Workspace['configuration'] }, finishConfiguration = false): Promise<{ revision?: number; error?: string; conflict?: boolean }> {
   const basic = parseDraft(input)
@@ -32,10 +32,10 @@ export async function saveWorkspace(input: Omit<Workspace, 'configuration'> & { 
     nome: brief.name, empresa: brief.company, publico: brief.audience, regiao: brief.region,
     meta_respostas: brief.target, contexto: brief.context, decisoes: brief.decisions,
     perguntas: questions, status: input.step,
-    ...(config ? { inicio_modo: config.startMode, inicio_em: configurationInstant(config.startsAt), fim_em: configurationInstant(config.endsAt), recompensa: config.reward } : {}),
-  }).eq('id', input.id).eq('user_id', user.id).eq('revision', input.revision).in('status', ['rascunho', 'questionario', 'configuracao']).select('revision').maybeSingle()
+    ...(config ? { inicio_modo: startModeToDb(config.startMode), inicio_em: configurationInstant(config.startsAt), fim_em: configurationInstant(config.endsAt), recompensa: REWARD_DB } : {}),
+  }).eq('id', input.id).eq('usuario_id', user.id).eq('revisao', input.revision).in('status', ['rascunho', 'questionario', 'configuracao']).select('revisao').maybeSingle()
   if (error) return { error: 'Não foi possível salvar na conta. As alterações continuam neste navegador. Tente novamente.' }
   if (!data) return { error: 'A pesquisa foi alterada ou publicada em outra aba. Copie suas alterações e recarregue antes de continuar.', conflict: true }
   revalidatePath('/pesquisas')
-  return { revision: data.revision }
+  return { revision: data.revisao }
 }

@@ -32,7 +32,7 @@ test('database lifecycle rejection tells the user to close first without revalid
 test('successful deletion refreshes list and detail; missing migration is actionable',async()=>{
   const h = harness()
   assert.equal((await h.deleteResearch(id,true)).success,true)
-  assert.deepEqual(h.calls,[['delete_research',{p_id:id}]])
+  assert.deepEqual(h.calls,[['excluir_pesquisa',{p_id:id}]])
   assert.deepEqual(h.refreshes,[['/pesquisas'],['/pesquisas/'+id,'layout']])
   const missing = harness({id:'owner'},{message:'missing function',code:'PGRST202'})
   assert.match((await missing.deleteResearch(id,true)).error,/migração/)

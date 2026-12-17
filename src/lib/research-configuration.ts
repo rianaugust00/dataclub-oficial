@@ -5,6 +5,11 @@ export type ResearchConfiguration = {
   reward: 'none'
 }
 
+// O banco guarda estes valores em português; a interface mantém o vocabulário interno.
+export const startModeToDb = (mode: ResearchConfiguration['startMode']) => (mode === 'scheduled' ? 'agendado' : 'imediato')
+export const startModeFromDb = (value: unknown): ResearchConfiguration['startMode'] => (value === 'agendado' ? 'scheduled' : 'immediate')
+export const REWARD_DB = 'nenhuma'
+
 export const EMPTY_CONFIGURATION: ResearchConfiguration = { startMode: 'immediate', startsAt: '', endsAt: '', reward: 'none' }
 // The editor explicitly uses UTC-03:00, independent of the browser's timezone.
 export function toConfigurationTime(instant: string | null): string {

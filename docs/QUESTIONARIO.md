@@ -3,19 +3,28 @@
 ## Ativação
 
 1. No SQL Editor do Supabase, execute **uma vez**, após a migração inicial:
-   `supabase/migrations/20261001170336_research_questionnaire_workspace.sql`.
+   `supabase/migrations/20261001170336_espaco_questionario.sql`.
    A migração preserva os rascunhos e acrescenta preparação, perguntas, revisão e limite de geração.
 2. Reinicie o Next.js com `npm.cmd run dev`.
 3. Para habilitar IA, configure em `.env.local`:
 
 ```env
-OPENAI_API_KEY=sua_chave_privada
-OPENAI_MODEL=gpt-4.1-mini-2025-04-14
+ANTHROPIC_API_KEY=sua_chave_privada
+# Opcional (padrão claude-opus-5-5):
+# ANTHROPIC_MODEL=claude-sonnet-5-5
 ```
 
-A chave fica apenas no servidor. Não use prefixo NEXT_PUBLIC. O provedor configurado nesta entrega é OpenAI via Responses API; o modelo pode ser alterado por variável desde que suporte o schema utilizado.
+A chave fica apenas no servidor. Não use prefixo NEXT_PUBLIC. O provedor é a Anthropic (Claude), pelo SDK oficial `@anthropic-ai/sdk`, com resposta estruturada por JSON Schema. O modelo padrão é `claude-opus-5-5`; `claude-sonnet-5-5` custa metade e também funciona. Se os classificadores de segurança recusarem um pedido, a API refaz a chamada no modelo de reserva padrão.
 
-Sem chave, o editor, o modelo inicial de satisfação e a prévia funcionam. A geração não é simulada e o botão fica indisponível.
+Sem chave, o editor, o modelo inicial de satisfação e a prévia funcionam. A geração e a revisão por IA não são simuladas e os botões ficam indisponíveis.
+
+## Analistas sêniores por tipo de pesquisa
+
+A geração, a revisão e a análise de resultados usam um analista especializado no tipo escolhido (Satisfação, Mercado, Clientes, Produto, Evento, Marca, Colaboradores). Pesquisas do tipo Personalizada usam um analista genérico. Os perfis ficam em `src/lib/analysts.ts`; cada um define como criar, como revisar e como analisar aquele tipo de pesquisa. Para ajustar a metodologia de um tipo, edite apenas esse arquivo; os testes em `tests/analysts.test.mjs` conferem que todos os tipos têm perfil e que nenhum pede recursos que o produto não oferece (como NPS de 0 a 10).
+
+## Revisão do questionário por IA
+
+Na etapa de questionário, **Revisar com IA** envia o objetivo, o público, as decisões e as perguntas ao Claude. O analista do tipo devolve um resumo, os problemas por pergunta (com gravidade, correção e, quando faz sentido, uma nova redação que você aplica com um clique) e as lacunas em relação ao objetivo. Nada é alterado sem você aplicar. A revisão por IA, a geração e a análise compartilham o limite de 10 usos por hora por conta.
 
 ## O que foi entregue
 
@@ -25,7 +34,7 @@ Sem chave, o editor, o modelo inicial de satisfação e a prévia funcionam. A g
 - Salvamento automático após pausa de 1,2 s; salvar manualmente; cópia local por conta/pesquisa.
 - Controle de revisão no banco: uma aba antiga não sobrescreve a mais recente.
 - Prévia desktop/celular. Respostas de teste são mantidas só na prévia, nunca enviadas ao banco.
-- Revisão simples por regras (duplicação, comprimento, viés explícito, excesso de abertas).
+- Revisão simples por regras (duplicação, comprimento, viés explícito, excesso de abertas) e, além dela, revisão metodológica por IA.
 - Geração real com JSON Schema, validação adicional, timeout e limite persistente de 10 tentativas por hora por conta. Falhas do provedor também consomem uma tentativa. Registros de uso não podem ser apagados pelo cliente.
 
 As perguntas ficam em um array JSONB ordenado no registro da pesquisa. Briefing e questionário são salvos em uma única atualização atômica. O modelo simplifica o protótipo e pode ser normalizado ao implementar coleta e versões publicadas.
@@ -71,7 +80,7 @@ Não foi aplicada migração remota nem executado Supabase Advisors nesta entreg
 
 Para habilitar esta etapa, execute no SQL Editor do Supabase, após as duas migrações anteriores:
 
-`supabase/migrations/20261001180607_research_configuration.sql`
+`supabase/migrations/20261001180607_configuracao_pesquisa.sql`
 
 Depois, atualize a página. Sem a migração, objetivo, edição e geração continuam disponíveis; a configuração permanece desabilitada com uma orientação na tela.
 
@@ -96,8 +105,8 @@ Os testes `tests/research-configuration.test.mjs` e `tests/research-database.tes
 
 ## Próximas etapas
 
-Publicação e coleta foram implementadas na entrega seguinte: veja [Publicação e respostas](PUBLICACAO.md) para aplicar a migração e ativar o fluxo. Apenas configurar uma data não publica a pesquisa; há uma revisão e confirmação final. Revisão metodológica pela IA, recompensas, análise aprofundada e pagamento permanecem para próximas entregas.
+Publicação e coleta foram implementadas na entrega seguinte: veja [Publicação e respostas](PUBLICACAO.md) para aplicar a migração e ativar o fluxo. Apenas configurar uma data não publica a pesquisa; há uma revisão e confirmação final. Recompensas e pagamento permanecem para próximas entregas.
 
 Referências:
-- https://developers.openai.com/api/docs/guides/structured-outputs
+- https://platform.claude.com/docs/en/build-with-claude/structured-outputs
 - https://supabase.com/docs/guides/database/postgres/row-level-security

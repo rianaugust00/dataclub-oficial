@@ -13,16 +13,16 @@ export async function saveResearch(input: unknown, update = false): Promise<{ id
   if (update) {
     const { data, error } = await supabase.from('pesquisas')
       .update({ tipo: draft.type, objetivo: draft.objective })
-      .eq('id', draft.id).eq('user_id', user.id).in('status', ['rascunho', 'questionario', 'configuracao']).select('id').maybeSingle()
+      .eq('id', draft.id).eq('usuario_id', user.id).in('status', ['rascunho', 'questionario', 'configuracao']).select('id').maybeSingle()
     if (error || !data) return { error: 'Não foi possível salvar as alterações. Tente novamente.' }
   } else {
     // Retries never duplicate or overwrite an existing research.
     const { error } = await supabase.from('pesquisas').upsert({
-      id: draft.id, user_id: user.id, tipo: draft.type, objetivo: draft.objective,
+      id: draft.id, usuario_id: user.id, tipo: draft.type, objetivo: draft.objective,
     }, { onConflict: 'id', ignoreDuplicates: true })
     if (error) return { error: 'Não foi possível salvar a pesquisa na sua conta. Seu rascunho foi preservado; tente novamente.' }
     const { data, error: readError } = await supabase.from('pesquisas').select('id')
-      .eq('id', draft.id).eq('user_id', user.id).maybeSingle()
+      .eq('id', draft.id).eq('usuario_id', user.id).maybeSingle()
     if (readError || !data) return { error: 'Não foi possível acessar este rascunho. Volte ao site e inicie uma nova pesquisa.' }
   }
   revalidatePath('/pesquisas')

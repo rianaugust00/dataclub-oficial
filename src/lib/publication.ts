@@ -4,9 +4,9 @@ export type Answers = Record<string, string | number | string[]>
 export type ResearchResults = { total: number; questions: Record<string, { answered: number; counts: { label: string; count: number }[] }> }
 export type PublicResearch = { name: string; state: 'active' | 'scheduled' | 'closed'; startsAt: string; endsAt: string; questions: Question[] }
 
-export function collectionState(research: { published_at?: string | null; closed_at?: string | null; inicio_em?: string | null; fim_em?: string | null }, now = Date.now()) {
-  if (!research.published_at) return 'draft'
-  if (research.closed_at || (research.fim_em && Date.parse(research.fim_em) <= now)) return 'closed'
+export function collectionState(research: { publicada_em?: string | null; encerrada_em?: string | null; inicio_em?: string | null; fim_em?: string | null }, now = Date.now()) {
+  if (!research.publicada_em) return 'draft'
+  if (research.encerrada_em || (research.fim_em && Date.parse(research.fim_em) <= now)) return 'closed'
   if (research.inicio_em && Date.parse(research.inicio_em) > now) return 'scheduled'
   return 'active'
 }

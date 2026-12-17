@@ -4,7 +4,7 @@
 
 No SQL Editor do projeto Supabase, execute uma vez o conteúdo de:
 
-`supabase/migrations/20261005182742_research_publication_responses.sql`
+`supabase/migrations/20261005182742_publicacao_e_respostas.sql`
 
 As três migrações anteriores devem estar aplicadas. Esta migração preserva rascunhos e questionários existentes. Não publica nenhuma pesquisa automaticamente.
 
@@ -33,7 +33,7 @@ Não é necessária chave `service_role`. O servidor usa a sessão do dono para 
 
 ### Exclusão em Minhas pesquisas
 
-Para habilitar a opção, execute também `supabase/migrations/20261005192340_research_deletion.sql` no SQL Editor, após a migração de publicação.
+Para habilitar a opção, execute também `supabase/migrations/20261005192340_exclusao_pesquisa.sql` no SQL Editor, após a migração de publicação.
 
 Cada cartão em `/pesquisas` tem a opção **Excluir pesquisa**, separada do link para abrir o conteúdo. Rascunhos e pesquisas encerradas podem ser excluídos, sempre com confirmação explícita. A exclusão é permanente e remove também todas as respostas da pesquisa. A exclusão não foi executada sobre nenhum dado remoto durante o desenvolvimento.
 

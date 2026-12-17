@@ -14,21 +14,21 @@ export default async function ResponsesPage({ params, searchParams }: { params: 
   const client = await createClient()
   const { data: { user } } = await client.auth.getUser()
   if (!user) redirect('/login')
-  const { data: research, error } = await client.from('pesquisas').select('*').eq('id', id).eq('user_id', user.id).maybeSingle()
+  const { data: research, error } = await client.from('pesquisas').select('*').eq('id', id).eq('usuario_id', user.id).maybeSingle()
   if (error) return <p role="alert">Não foi possível carregar a pesquisa. Atualize a página.</p>
   if (!research) notFound()
-  if (!research.published_at) redirect('/pesquisas/' + id)
-  const { data: rawResults, error: resultsError } = await client.rpc('research_results', { p_id: id })
+  if (!research.publicada_em) redirect('/pesquisas/' + id)
+  const { data: rawResults, error: resultsError } = await client.rpc('resultados_pesquisa', { p_id: id })
   if (resultsError || !rawResults) return <p role="alert">Não foi possível carregar as respostas. Atualize a página.</p>
   const results = rawResults as ResearchResults
   const rawPage = Number((await searchParams).page || 1)
   const lastPage = Math.max(1, Math.ceil(results.total / 20))
   const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(lastPage, rawPage)) : 1
-  const { data: rows, error: responseError } = await client.from('research_responses').select('id,created_at,answers').eq('research_id', id)
-    .order('created_at', { ascending: false }).order('id', { ascending: false }).range((page - 1) * 20, page * 20 - 1)
+  const { data: rows, error: responseError } = await client.from('respostas_pesquisa').select('id,criado_em,answers:respostas').eq('pesquisa_id', id)
+    .order('criado_em', { ascending: false }).order('id', { ascending: false }).range((page - 1) * 20, page * 20 - 1)
   const questions = parseQuestions(research.perguntas) || []
   const state = collectionState(research)
-  const responses = (rows || []) as { id: string; created_at: string; answers: Answers }[]
+  const responses = (rows || []) as { id: string; criado_em: string; answers: Answers }[]
   return <div className={ui.editor}>
     <Link href="/pesquisas" className={css.returnLink}>← Minhas pesquisas</Link>
     <header className={ui.editorHeader}><p className={css.eyebrow}>Coleta e acompanhamento</p><h1 className={ui.title}>{research.nome}</h1><p className={ui.description}>Respostas da sua pesquisa · {COLLECTION_LABELS[state]}</p></header>
@@ -38,14 +38,14 @@ export default async function ResponsesPage({ params, searchParams }: { params: 
         <div><dt>Respostas recebidas</dt><dd className={css.responseTotal}>{results.total.toLocaleString('pt-BR')}</dd></div>
         <div><dt>Meta</dt><dd>{research.meta_respostas ?? 'Não definida'}</dd></div>
         <div><dt>Status</dt><dd>{COLLECTION_LABELS[state]}</dd></div>
-        <div><dt>Início</dt><dd>{formatResearchDate(research.inicio_em || research.published_at)}</dd></div>
-        <div><dt>Encerramento</dt><dd>{formatResearchDate(research.closed_at || research.fim_em)}</dd></div>
+        <div><dt>Início</dt><dd>{formatResearchDate(research.inicio_em || research.publicada_em)}</dd></div>
+        <div><dt>Encerramento</dt><dd>{formatResearchDate(research.encerrada_em || research.fim_em)}</dd></div>
         <div><dt>Horários</dt><dd>Brasília · UTC−03:00</dd></div>
       </dl>
       {research.meta_respostas && <div><label htmlFor="response-progress" className={ui.label}>{Math.round(results.total / research.meta_respostas * 100)}% da meta</label><progress id="response-progress" className={css.responseProgress} max={research.meta_respostas} value={Math.min(results.total, research.meta_respostas)} /></div>}
       <p className={ui.hint}>A coleta respeita o período escolhido, mesmo que a meta seja alcançada antes.</p>
     </section>
-    <div className={css.stack}><CollectionControls id={id} token={research.public_token} closed={state === 'closed'} /></div>
+    <div className={css.stack}><CollectionControls id={id} token={research.token_publico} closed={state === 'closed'} /></div>
     <nav className={css.toolbar} aria-label="Seções das respostas"><a className={css.returnLink} href="#summary">Resumo por pergunta</a><a className={css.returnLink} href="#individual">Respostas individuais</a></nav>
     {!results.total && <div className={css.empty}><h2>A primeira resposta começa com um convite</h2><p>{state === 'scheduled' ? 'Sua pesquisa está agendada. Compartilhe o link; as respostas serão liberadas no início do período.' : state === 'closed' ? 'Esta pesquisa foi encerrada sem respostas.' : 'Compartilhe o link e use “Atualizar respostas” para acompanhar a participação.'}</p></div>}
     <section id="summary" className={css.stack} aria-labelledby="summary-heading">
@@ -66,7 +66,7 @@ export default async function ResponsesPage({ params, searchParams }: { params: 
       <h2 id="individual-heading" className={css.sectionTitle}>Respostas individuais</h2>
       <p className={ui.hint}>Mais recentes primeiro · até 20 por página. A pesquisa não exige identificação do participante.</p>
       {responseError ? <p role="alert">Não foi possível carregar esta página de respostas.</p> : responses.map((response, index) => <details key={response.id} className={css.responseDetail}>
-        <summary>Resposta {results.total - (page - 1) * 20 - index} · {formatResearchDate(response.created_at)}</summary>
+        <summary>Resposta {results.total - (page - 1) * 20 - index} · {formatResearchDate(response.criado_em)}</summary>
         <dl>{questions.map(q => <div key={q.id}><dt>{q.title}</dt><dd>{Array.isArray(response.answers[q.id]) ? (response.answers[q.id] as string[]).join('; ') : response.answers[q.id] ?? 'Não respondida'}</dd></div>)}</dl>
       </details>)}
       <nav className={css.toolbar} aria-label="Páginas de respostas">

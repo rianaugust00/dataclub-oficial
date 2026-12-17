@@ -9,7 +9,7 @@ export async function publishResearch(id: string, revision: number, confirmed: b
   const client = await createClient()
   const { data: { user } } = await client.auth.getUser()
   if (!user) return { error: 'Entre na sua conta para publicar.' }
-  const { data, error } = await client.rpc('publish_research', { p_id: id, p_revision: revision })
+  const { data, error } = await client.rpc('publicar_pesquisa', { p_id: id, p_revisao: revision })
   if (error) return { error: publicationError(error.message) }
   revalidatePath('/pesquisas')
   revalidatePath('/pesquisas/' + id)
@@ -21,7 +21,7 @@ export async function closeResearch(id: string) {
   const client = await createClient()
   const { data: { user } } = await client.auth.getUser()
   if (!user) return { error: 'Entre na sua conta para encerrar.' }
-  const { error } = await client.rpc('close_research', { p_id: id })
+  const { error } = await client.rpc('encerrar_pesquisa', { p_id: id })
   if (error) return { error: publicationError(error.message) }
   revalidatePath('/pesquisas')
   revalidatePath('/pesquisas/' + id)
@@ -33,7 +33,7 @@ export async function duplicateResearch(id: string, newId: string) {
   const client = await createClient()
   const { data: { user } } = await client.auth.getUser()
   if (!user) return { error: 'Entre na sua conta para duplicar.' }
-  const { data, error } = await client.rpc('duplicate_research', { p_id: id, p_new_id: newId })
+  const { data, error } = await client.rpc('duplicar_pesquisa', { p_id: id, p_novo_id: newId })
   if (error) return { error: publicationError(error.message) }
   revalidatePath('/pesquisas')
   return { id: data as string }
