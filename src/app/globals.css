@@ -2,38 +2,32 @@
 @import "../styles/tokens.css";
 
 /*
- * @theme mapeia os tokens para utilitários do Tailwind v4 e mantém
- * compatibilidade com a landing (que usa var(--color-navy), var(--color-accent) etc.).
- * Fonte da verdade dos valores: src/styles/tokens.css (espelha DESIGN.md).
+ * @theme mapeia os tokens (src/styles/tokens.css) para utilitários do Tailwind v4:
+ * bg-brand, text-ink, border-line, font-headline etc.
  */
 @theme inline {
-  /* Cores — nomes canônicos do design system */
-  --color-abyssal-navy: var(--color-abyssal-navy);
-  --color-navy-mid: var(--color-navy-mid);
-  --color-navy-light: var(--color-navy-light);
-  --color-cryo-cyan: var(--color-cryo-cyan);
-  --color-signal-blue: var(--color-signal-blue);
-  --color-warm-amber: var(--color-warm-amber);
-  --color-gray-light: var(--color-gray-light);
-  --color-gray-mid: var(--color-gray-mid);
-  --color-base: var(--color-base);
-  --color-positive: var(--color-positive);
-  --color-negative: var(--color-negative);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-mark: var(--mark);
+  --color-pen: var(--pen);
+  --color-pen-soft: var(--pen-soft);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
 
-  /* Aliases de compatibilidade (landing legada) */
-  --color-navy: var(--color-abyssal-navy);
-  --color-accent: var(--color-cryo-cyan);
-  --color-accent2: var(--color-signal-blue);
-  --color-accent-warm: var(--color-warm-amber);
-  --color-shadow: rgba(0, 0, 0, 0.3);
-  --color-card-bg: rgba(15, 25, 45, 0.5);
-  --color-card-border: var(--accent-hairline);
-
-  --font-heading: var(--font-heading), sans-serif;
-  --font-body: var(--font-body), sans-serif;
+  --font-headline: var(--font-display);
 }
 
-/* Keep resets below Tailwind utilities so padding and mx-auto can take effect. */
+/* Reset abaixo dos utilitários do Tailwind para que padding e mx-auto funcionem. */
 @layer base {
   * {
     box-sizing: border-box;
@@ -42,101 +36,42 @@
   }
 }
 
-html {
-  height: -webkit-fill-available;
-}
-
 body {
-  background: var(--color-abyssal-navy);
-  color: var(--color-base);
-  font-family: var(--font-ui);
-  font-weight: var(--weight-body);
-  overflow-x: hidden;
-  line-height: var(--leading-body);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-weight: 400;
+  line-height: 1.6;
   min-height: 100vh;
-  min-height: -webkit-fill-available;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/*
- * Glass Sunset Rule — .glass* removidos.
- * Profundidade vem da escala tonal (abyssal → mid → light), não de blur/glow.
- * Classes utilitárias de superfície tonal para novo trabalho:
- */
-.surface-base { background: var(--color-navy-mid); }
-.surface-raised { background: var(--color-navy-light); }
-.hairline { border: 1px solid var(--surface-hairline); }
-.hairline-strong { border: 1px solid var(--surface-hairline-strong); }
-
-/* Scrollbar */
-::-webkit-scrollbar { width: 8px; }
-::-webkit-scrollbar-track { background: var(--color-abyssal-navy); }
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 212, 255, 0.15);
-  border-radius: 10px;
-  border: 2px solid var(--color-abyssal-navy);
-}
-::-webkit-scrollbar-thumb:hover { background: rgba(0, 212, 255, 0.3); }
-
-/* Typography */
 h1, h2, h3, h4 {
-  font-family: var(--font-headline);
-  letter-spacing: var(--tracking-headline);
+  font-family: var(--font-display);
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
-/* Focus-visible — voz de acento consistente em toda superfície interativa */
+p { text-wrap: pretty; }
+
+/* Foco visível em toda superfície interativa */
 a:focus-visible,
 button:focus-visible,
 summary:focus-visible,
 input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
 [role="button"]:focus-visible {
-  outline: 2px solid var(--color-cryo-cyan);
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
-  border-radius: var(--radius-sm);
 }
 
-/* Score slider */
-input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 10px;
-  background: rgba(255,255,255,0.05);
-  outline: none;
-  cursor: pointer;
-}
+::selection { background: var(--mark); color: var(--ink); }
 
-input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--color-cryo-cyan);
-  border: 4px solid var(--color-abyssal-navy);
-  box-shadow: 0 0 20px rgba(0,212,255,0.4);
-  cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease-out-expo);
-}
-
-input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.1);
-}
-
-/* Star rating */
-.star {
-  background: none;
-  border: none;
-  font-size: 1.8rem;
-  color: rgba(255,255,255,0.1);
-  cursor: pointer;
-  padding: 0.1rem;
-  transition: transform var(--duration-fast) var(--ease-out-expo), color var(--duration-fast);
-}
-.star:hover, .star.hover { color: rgba(245,166,35,0.55); transform: scale(1.15); }
-.star.active { color: var(--color-warm-amber); }
-
-/* Reduced motion — respeitar preferência do usuário */
+/* Respeitar a preferência por menos movimento */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;

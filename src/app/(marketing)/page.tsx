@@ -1,21 +1,5 @@
 import type { Metadata } from 'next'
-import { Funnel_Display, Atkinson_Hyperlegible_Next } from 'next/font/google'
 import LandingClient from './_components/LandingClient'
-
-// Fontes próprias da landing: display com personalidade + texto de alta legibilidade.
-const display = Funnel_Display({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-landing-display',
-  display: 'swap',
-})
-
-const text = Atkinson_Hyperlegible_Next({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-landing-text',
-  display: 'swap',
-})
 
 export const metadata: Metadata = {
   title: 'DataClub — Pesquisas inteligentes, decisões melhores',
@@ -36,8 +20,6 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <div className={`${display.variable} ${text.variable}`}>
-      <LandingClient />
-    </div>
+    <LandingClient />
   )
 }

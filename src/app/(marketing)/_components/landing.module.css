@@ -7,31 +7,9 @@
  */
 
 .root {
-  --bg: oklch(0.985 0.004 250);
-  --surface: oklch(0.955 0.009 250);
-  --line: oklch(0.885 0.012 250);
-  --ink: oklch(0.21 0.025 258);
-  --ink-2: oklch(0.43 0.025 258);
-  --brand: oklch(0.5 0.15 252);
-  --brand-hover: oklch(0.44 0.15 254);
-  --brand-deep: oklch(0.27 0.085 258);
-  --brand-deep-2: oklch(0.33 0.09 256);
-  --on-deep: oklch(0.96 0.01 250);
-  --on-deep-2: oklch(0.82 0.03 250);
-  --mark: oklch(0.92 0.17 118);
-  --pen: oklch(0.55 0.19 28);
-  --pen-on-deep: oklch(0.78 0.13 28);
-
-  --font-display: var(--font-landing-display), ui-sans-serif, system-ui, sans-serif;
-  --font-text: var(--font-landing-text), ui-sans-serif, system-ui, sans-serif;
-
+  /* Cores, fontes, raios e easing vêm de src/styles/tokens.css. */
   --max: 1200px;
   --gutter: clamp(16px, 5vw, 56px);
-  --radius: 14px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-
-  --z-sticky: 20;
-  --z-skip: 40;
 
   min-height: 100vh;
   background: var(--bg);
@@ -44,7 +22,7 @@
 }
 
 :global(body):has(.root) {
-  background: oklch(0.985 0.004 250);
+  background: var(--bg);
 }
 
 .root :is(h1, h2, h3, h4) {
@@ -318,7 +296,7 @@
     gap: 16px;
     padding: 8px var(--gutter) 24px;
     background: var(--bg);
-    box-shadow: 0 1px 0 var(--line), 0 24px 40px -24px oklch(0.21 0.025 258 / 0.25);
+    box-shadow: 0 1px 0 var(--line), 0 24px 40px -24px color-mix(in oklch, var(--ink) 25%, transparent);
     visibility: hidden;
     opacity: 0;
     transform: translateY(-8px);
@@ -388,7 +366,7 @@
   padding: 20px;
   background: white;
   border-radius: calc(var(--radius) + 6px);
-  box-shadow: 0 0 0 1px var(--line), 0 30px 60px -36px oklch(0.27 0.085 258 / 0.35);
+  box-shadow: 0 0 0 1px var(--line), 0 30px 60px -36px color-mix(in oklch, var(--brand-deep) 35%, transparent);
   scroll-margin: 120px;
 }
 
@@ -524,7 +502,7 @@
   padding: clamp(20px, 3vw, 32px);
   background: white;
   border-radius: calc(var(--radius) + 6px);
-  box-shadow: 0 0 0 1px var(--line), 0 40px 80px -40px oklch(0.27 0.085 258 / 0.5);
+  box-shadow: 0 0 0 1px var(--line), 0 40px 80px -40px color-mix(in oklch, var(--brand-deep) 50%, transparent);
 }
 
 .sheetHead {
@@ -896,7 +874,7 @@
   padding: clamp(20px, 3vw, 36px);
   background: white;
   border-radius: calc(var(--radius) + 6px);
-  box-shadow: 0 0 0 1px var(--line), 0 40px 80px -48px oklch(0.27 0.085 258 / 0.4);
+  box-shadow: 0 0 0 1px var(--line), 0 40px 80px -48px color-mix(in oklch, var(--brand-deep) 40%, transparent);
 }
 
 .dashHead {
@@ -951,7 +929,7 @@
   border-radius: 4px;
 }
 .stack span:nth-child(1) { background: var(--brand); }
-.stack span:nth-child(2) { background: oklch(0.78 0.06 250); }
+.stack span:nth-child(2) { background: var(--brand-pale); }
 .stack span:nth-child(3) { background: var(--pen); }
 
 .legend {
@@ -978,7 +956,7 @@
   border-radius: 3px;
   background: var(--brand);
 }
-.legend div:nth-child(2) dt::before { background: oklch(0.78 0.06 250); }
+.legend div:nth-child(2) dt::before { background: var(--brand-pale); }
 .legend div:nth-child(3) dt::before { background: var(--pen); }
 .legend dd {
   margin: 0;
@@ -1010,7 +988,7 @@
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: oklch(0.78 0.06 250);
+  background: var(--brand-pale);
 }
 .barRow[data-top="true"] .barTrack span {
   background: var(--brand);
@@ -1107,7 +1085,7 @@
 }
 .ticketCode {
   padding-top: 16px;
-  border-top: 2px dashed oklch(0.21 0.025 258 / 0.35);
+  border-top: 2px dashed color-mix(in oklch, var(--ink) 35%, transparent);
   font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
   font-size: 1.125rem;
   font-weight: 600;

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import Logo from '@/components/logo'
 import { createClient } from '@/lib/supabase/client'
 import { DRAFT_KEY, parseDraft } from '@/lib/research-draft'
 import ui from './forms.module.css'
@@ -68,7 +69,7 @@ export default function AuthForm({ mode, next, confirmationError = false }: {
 
   return <main className={ui.authPage}>
     <div className={ui.authContainer}>
-      <Link href="/" className={ui.brand}>Data<span>Club</span></Link>
+      <Logo href="/" />
       <div className={ui.card}>
         <div className={ui.heading}>
           <h1 className={ui.title}>{signup ? 'Crie sua conta para continuar' : 'Entre na sua conta'}</h1>

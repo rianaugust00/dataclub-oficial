@@ -8,18 +8,18 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const tones: Record<BadgeTone, string> = {
-  neutral: "bg-white/4 text-gray-light border-white/8",
-  accent: "bg-cryo-cyan/8 text-cryo-cyan border-cryo-cyan/25",
-  positive: "bg-positive/8 text-positive border-positive/25",
-  negative: "bg-negative/8 text-negative border-negative/25",
-  amber: "bg-warm-amber/10 text-warm-amber border-warm-amber/30",
+  neutral: "bg-surface text-ink-2 border-line",
+  accent: "bg-brand-soft text-brand border-brand/25",
+  positive: "bg-ok-soft text-ok border-ok/30",
+  negative: "bg-pen-soft text-pen border-pen/30",
+  amber: "bg-warn-soft text-warn border-warn/30",
 };
 
 export function Badge({ className, tone = "neutral", ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-normal",
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold",
         tones[tone],
         className,
       )}

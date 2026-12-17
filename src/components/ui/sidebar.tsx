@@ -15,13 +15,13 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
       <aside
         ref={ref}
         className={cn(
-          "sticky top-0 flex h-dvh w-64 flex-col border-r border-white/6 bg-navy-mid",
+          "sticky top-0 flex h-dvh w-64 flex-col border-r border-line bg-card",
           className,
         )}
         {...props}
       >
         {header && (
-          <div className="flex items-center px-5 py-5 border-b border-white/6">
+          <div className="flex items-center px-5 py-5 border-b border-line">
             {header}
           </div>
         )}
@@ -29,7 +29,7 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
           <ul className="flex flex-col gap-0.5 px-3">{children}</ul>
         </nav>
         {footer && (
-          <div className="border-t border-white/6 px-3 py-4">{footer}</div>
+          <div className="border-t border-line px-3 py-4">{footer}</div>
         )}
       </aside>
     );
@@ -52,10 +52,10 @@ export const SidebarItem = React.forwardRef<HTMLAnchorElement, SidebarItemProps>
           ref={ref}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-normal text-gray-light transition-colors duration-200",
-            "hover:bg-white/4 hover:text-base",
+            "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-ink-2 transition-colors duration-200",
+            "hover:bg-surface hover:text-ink",
             active &&
-              "bg-cryo-cyan/8 text-base border-l-2 border-cryo-cyan rounded-l-none pl-[10px]",
+              "bg-brand-soft text-ink border-l-2 border-brand rounded-l-none pl-[10px]",
             className,
           )}
           {...props}
@@ -64,7 +64,7 @@ export const SidebarItem = React.forwardRef<HTMLAnchorElement, SidebarItemProps>
             <span
               className={cn(
                 "inline-flex h-5 w-5 shrink-0 items-center justify-center",
-                active ? "text-cryo-cyan" : "text-gray-mid",
+                active ? "text-brand" : "text-ink-2",
               )}
               aria-hidden
             >

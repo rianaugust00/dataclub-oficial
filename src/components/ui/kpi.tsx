@@ -10,9 +10,9 @@ export interface KpiProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const hintTones = {
-  neutral: "text-gray-mid",
-  positive: "text-positive",
-  negative: "text-negative",
+  neutral: "text-ink-2",
+  positive: "text-ok",
+  negative: "text-pen",
 };
 
 export function Kpi({
@@ -25,10 +25,10 @@ export function Kpi({
 }: KpiProps) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)} {...props}>
-      <span className="text-[13px] font-semibold uppercase tracking-[0.125em] text-gray-mid">
+      <span className="text-sm font-bold text-ink-2">
         {label}
       </span>
-      <span className="font-headline text-4xl font-bold text-base tabular-nums leading-none">
+      <span className="font-headline text-4xl font-bold text-ink tabular-nums leading-none">
         {value}
       </span>
       {hint && (

@@ -47,11 +47,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <div>
           <Link
             href="/projetos"
-            className="mb-2 block text-sm text-cryo-cyan no-underline hover:underline"
+            className="mb-2 block text-sm text-brand no-underline hover:underline"
           >
             &larr; Voltar
           </Link>
-          <h1 className="font-headline text-2xl font-bold text-base">{project.nome}</h1>
+          <h1 className="font-headline text-2xl font-bold text-ink">{project.nome}</h1>
         </div>
         <Badge tone={statusTones[project.status] ?? 'neutral'}>
           {statusLabels[project.status] ?? project.status}
@@ -61,27 +61,27 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <Card interactive={false}>
         <div className="grid grid-cols-2 gap-4 text-sm">
           <div>
-            <span className="text-[13px] font-semibold uppercase tracking-[0.125em] text-gray-mid">
+            <span className="text-sm font-bold text-ink-2">
               Tipo
             </span>
-            <p className="mt-1 text-base">{project.tipo}</p>
+            <p className="mt-1 text-ink">{project.tipo}</p>
           </div>
           <div>
-            <span className="text-[13px] font-semibold uppercase tracking-[0.125em] text-gray-mid">
+            <span className="text-sm font-bold text-ink-2">
               Criado em
             </span>
-            <p className="mt-1 text-base">
+            <p className="mt-1 text-ink">
               {new Date(project.created_at).toLocaleDateString('pt-BR')}
             </p>
           </div>
         </div>
       </Card>
 
-      <h2 className="font-headline text-lg font-bold text-base">Marcos</h2>
+      <h2 className="font-headline text-lg font-bold text-ink">Marcos</h2>
 
       {milestones.length === 0 ? (
         <Card interactive={false}>
-          <p className="text-gray-mid">Nenhum marco registrado.</p>
+          <p className="text-ink-2">Nenhum marco registrado.</p>
         </Card>
       ) : (
         <Card interactive={false}>
@@ -89,8 +89,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             {milestones.map((m) => (
               <li key={m.id} className="flex items-center justify-between">
                 <div>
-                  <p className="text-base font-medium">{m.titulo}</p>
-                  <p className="text-sm text-gray-mid">
+                  <p className="text-ink font-medium">{m.titulo}</p>
+                  <p className="text-sm text-ink-2">
                     {new Date(m.data).toLocaleDateString('pt-BR')}
                   </p>
                 </div>

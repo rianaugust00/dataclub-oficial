@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { DRAFT_KEY, parseDraft } from '@/lib/research-draft'
+import ui from '@/components/forms.module.css'
 import { saveResearch } from '../actions'
 
 export default function ContinueResearch() {
@@ -36,9 +37,13 @@ export default function ContinueResearch() {
     if (!started.current) { started.current = true; void save() }
   }, [])
 
-  return <section className="rounded-xl border border-white/10 bg-navy-mid p-7">
-    <h1 className="mb-4 font-headline text-2xl font-bold text-white">Vamos continuar sua pesquisa</h1>
-    {pending ? <p role="status">Salvando sua pesquisa na conta…</p> : <><p role="alert" className="mb-5 text-gray-light">{error}</p><button onClick={save} className="rounded-lg bg-cryo-cyan px-5 py-3 font-semibold text-abyssal-navy">Tentar novamente</button></>}
-    <div className="mt-6 flex flex-wrap gap-6"><Link href="/#solucoes" className="text-cryo-cyan">Criar uma pesquisa</Link><Link href="/pesquisas" className="text-gray-light">Minhas pesquisas</Link></div>
+  return <section className={ui.card}>
+    <h1 className={ui.title} style={{ marginBottom: 16, textAlign: 'left' }}>Vamos continuar sua pesquisa</h1>
+    {pending ? <p role="status" className={ui.description} style={{ margin: 0 }}>Salvando sua pesquisa na conta…</p>
+      : <><p role="alert" className={ui.feedback + ' ' + ui.error} style={{ marginBottom: 20 }}>{error}</p><button onClick={save} className={ui.primary}>Tentar novamente</button></>}
+    <div className={ui.links} style={{ justifyItems: 'start' }}>
+      <Link href="/pesquisas/nova" className={ui.alternate}>Criar uma pesquisa</Link>
+      <Link href="/pesquisas" className={ui.secondary}>Minhas pesquisas</Link>
+    </div>
   </section>
 }

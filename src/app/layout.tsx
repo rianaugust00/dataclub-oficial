@@ -1,22 +1,26 @@
 import type { Metadata } from 'next'
-import { Syne, DM_Sans } from 'next/font/google'
+import { Funnel_Display, Atkinson_Hyperlegible_Next } from 'next/font/google'
 import './globals.css'
 
-const syne = Syne({
+// Mesmas fontes da landing: display com personalidade + texto de alta legibilidade.
+const display = Funnel_Display({
   subsets: ['latin'],
-  variable: '--font-heading',
+  weight: ['500', '600', '700'],
+  variable: '--font-landing-display',
   display: 'swap',
 })
 
-const dmSans = DM_Sans({
+const text = Atkinson_Hyperlegible_Next({
   subsets: ['latin'],
-  variable: '--font-body',
+  weight: ['400', '500', '700'],
+  adjustFontFallback: false,
+  variable: '--font-landing-text',
   display: 'swap',
 })
 
 export const metadata: Metadata = {
-  title: 'DataClub — Dados que viram decisões',
-  description: 'Plataforma de inteligência estratégica com dashboards interativos e recomendações baseadas em dados.',
+  title: 'DataClub — Pesquisas inteligentes, decisões melhores',
+  description: 'Crie pesquisas com auxílio de IA, publique um link e transforme as respostas em decisões.',
   icons: {
     icon: '/icon.png',
   },
@@ -24,8 +28,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${syne.variable} ${dmSans.variable} h-full antialiased`}>
-      <body className="min-h-full font-[family-name:var(--font-body)]">
+    <html lang="pt-BR" className={`${display.variable} ${text.variable} h-full antialiased`}>
+      <body className="min-h-full">
         {children}
       </body>
     </html>

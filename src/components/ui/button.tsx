@@ -12,19 +12,19 @@ export interface ButtonProps
 }
 
 const base =
-  "inline-flex items-center justify-center gap-2 font-semibold uppercase tracking-[0.125em] transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] rounded-lg disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-3";
+  "inline-flex items-center justify-center gap-2 font-bold transition-colors duration-200 rounded-full disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-3 focus-visible:outline-offset-3";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-gradient-to-br from-cryo-cyan to-signal-blue text-abyssal-navy hover:-translate-y-0.5 hover:shadow-[0_6px_24px_rgba(0,210,255,0.35)]",
+    "bg-brand text-white hover:bg-brand-hover",
   outline:
-    "bg-transparent text-base border border-white/15 hover:border-cryo-cyan hover:bg-cryo-cyan/8 hover:text-cryo-cyan",
-  link: "bg-transparent text-cryo-cyan p-0 h-auto hover:text-signal-blue",
+    "bg-transparent text-ink shadow-[inset_0_0_0_1.5px_var(--ink)] hover:bg-ink hover:text-bg",
+  link: "bg-transparent text-brand p-0 h-auto hover:text-brand-hover",
 };
 
 const sizes: Record<ButtonSize, string> = {
-  md: "text-[13px] px-4 py-2.5 min-h-11",
-  lg: "text-[13px] px-8 py-3.5 min-h-12",
+  md: "text-[15px] px-5 py-2.5 min-h-11",
+  lg: "text-base px-7 py-3 min-h-12",
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
