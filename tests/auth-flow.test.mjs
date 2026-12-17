@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { safeAuthNext } from '../src/lib/auth-navigation.ts'
-import { parseDraft, RESEARCH_TYPES, createDraftId, saveLocalDraft, draftSaveError, DRAFT_KEY } from '../src/lib/research-draft.ts'
+import { parseDraft, RESEARCH_TYPES, createDraftId, saveLocalDraft, draftSaveError, suggestResearchName, DRAFT_KEY } from '../src/lib/research-draft.ts'
 
 const draft = {
   id: '7b45ae9e-5eac-42f1-8611-c5c47e3f6eaa',
@@ -60,4 +60,11 @@ test('storage failures propagate with actionable messages', () => {
     assert.throws(() => saveLocalDraft(draft, { getItem: () => null, setItem: () => { throw error } }, () => draft.id), value => value === error)
     assert.match(draftSaveError(error), /Seu texto continua no formulário/)
   }
+})
+
+test('suggested research names use the type and the company, within the name limit', () => {
+  assert.equal(suggestResearchName('Satisfação'), 'Pesquisa de satisfação')
+  assert.equal(suggestResearchName('Mercado', '  Café Aurora '), 'Pesquisa de mercado · Café Aurora')
+  assert.equal(suggestResearchName('Personalizada'), 'Nova pesquisa')
+  assert.equal(suggestResearchName('Marca', 'x'.repeat(500)).length, 160)
 })

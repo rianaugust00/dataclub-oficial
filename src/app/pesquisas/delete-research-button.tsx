@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { collectionState } from '@/lib/publication'
 import { DRAFT_KEY } from '@/lib/research-draft'
+import { useConfirm } from '@/components/confirm-dialog'
 import ui from '@/components/forms.module.css'
 import { deleteResearch } from './delete-actions'
 
@@ -12,6 +13,7 @@ export default function DeleteResearchButton({ research, userId }: {
   userId: string
 }) {
   const router = useRouter()
+  const [confirm, confirmDialog] = useConfirm()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [mustClose, setMustClose] = useState(false)
@@ -22,15 +24,19 @@ export default function DeleteResearchButton({ research, userId }: {
       const state = collectionState(research)
       if (state === 'active' || state === 'scheduled') {
         const message = state === 'active' ? 'Esta pesquisa está em andamento. Encerre a coleta antes de excluir a pesquisa.' : 'Esta pesquisa está agendada. Encerre a pesquisa antes de excluí-la.'
-        setError(message); setMustClose(true); window.alert(message); return
+        setError(message); setMustClose(true); return
       }
-      if (!window.confirm('Excluir “' + research.name + '”? A pesquisa e todas as suas respostas serão removidas permanentemente. Esta ação não pode ser desfeita.')) return
+      if (!await confirm({
+        title: 'Excluir “' + research.name + '”?',
+        message: 'A pesquisa e todas as suas respostas serão removidas permanentemente. Esta ação não pode ser desfeita.',
+        confirmLabel: 'Excluir pesquisa',
+        tone: 'danger',
+      })) return
       setPending(true)
       try {
         const result = await deleteResearch(research.id, true)
         if (result.error) {
           setError(result.error); setMustClose(Boolean(result.mustClose))
-          if (result.mustClose) window.alert(result.error)
           return
         }
         try {
@@ -43,6 +49,7 @@ export default function DeleteResearchButton({ research, userId }: {
       finally { setPending(false) }
     }}>{pending ? 'Excluindo…' : 'Excluir pesquisa'}</button>
     {error && <p role="alert" className={ui.feedback + ' ' + ui.error}>{error}</p>}
+    {confirmDialog}
     {mustClose && <Link className={ui.alternate} href={'/pesquisas/' + research.id + '/respostas'}>Abrir pesquisa para encerrar →</Link>}
   </div>
 }

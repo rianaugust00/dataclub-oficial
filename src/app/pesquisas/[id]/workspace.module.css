@@ -99,6 +99,9 @@ textarea.questionTitle { min-height: 80px; }
 .configurationSummary { min-width: 0; padding: 28px; border-radius: var(--radius); background: var(--brand-deep); color: var(--on-deep); }
 .configurationSummary h2, .configurationSummary h3 { color: var(--on-deep); }
 .configurationSummary .responseTotal { color: var(--mark) !important; }
+/* Textos de apoio (ex.: .hint, de outro módulo) herdavam a cor escura e sumiam sobre o azul-profundo. */
+.configurationSummary p { color: var(--on-deep-2); }
+.configurationSummary .analysisText { color: var(--on-deep); }
 .summaryHeader { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; }
 .summaryHeader > div { min-width: 0; flex: 1 1 200px; }
 .summaryHeader .eyebrow { margin-bottom: 8px; color: var(--mark); }

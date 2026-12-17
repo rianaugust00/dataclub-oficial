@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createDraftId } from '@/lib/research-draft'
 import { closeResearch, duplicateResearch } from '../../publication-actions'
+import { useConfirm } from '@/components/confirm-dialog'
 import ui from '@/components/forms.module.css'
 import css from '../workspace.module.css'
 
 export default function CollectionControls({ id, token, closed }: { id: string; token: string; closed: boolean }) {
   const router = useRouter()
+  const [confirm, confirmDialog] = useConfirm()
   const [url, setUrl] = useState('')
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
@@ -43,7 +45,12 @@ export default function CollectionControls({ id, token, closed }: { id: string; 
         finally { setPending(false) }
       }}>Duplicar pesquisa</button>
       {!closed && <button className={css.outline} disabled={pending} onClick={async () => {
-        if (!window.confirm('Encerrar esta pesquisa? Novas respostas serão bloqueadas e não será possível reabrir a coleta. As respostas existentes serão preservadas.')) return
+        if (!await confirm({
+          title: 'Encerrar a coleta?',
+          message: 'Novas respostas serão bloqueadas e não será possível reabrir a coleta. As respostas que você já recebeu são preservadas e os resultados ficam disponíveis.',
+          confirmLabel: 'Encerrar coleta',
+          tone: 'danger',
+        })) return
         setPending(true); setError(''); setMessage('')
         try {
           const result = await closeResearch(id)
@@ -56,5 +63,6 @@ export default function CollectionControls({ id, token, closed }: { id: string; 
     {pending && <p role="status" className={ui.hint}>Processando…</p>}
     {message && <p role="status" className={ui.feedback}>{message}</p>}
     {error && <p role="alert" className={ui.feedback + ' ' + ui.error}>{error}</p>}
+    {confirmDialog}
   </section>
 }

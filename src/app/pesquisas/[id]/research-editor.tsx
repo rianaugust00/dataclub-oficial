@@ -1,14 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { RESEARCH_TYPES, createDraftId, parseDraft } from '@/lib/research-draft'
+import { RESEARCH_TYPES, createDraftId, parseDraft, suggestResearchName } from '@/lib/research-draft'
 import { briefIssues, BRIEF_LIMITS, moveQuestion, parseBrief, parseQuestions, questionnaireErrors, reviewQuestionnaire, starterQuestions, type Brief, type Question, type Workspace } from '@/lib/questionnaire'
 import type { QuestionnaireReview, ReviewIssue } from '@/lib/questionnaire-review-ai'
 import { saveWorkspace } from '../workspace-actions'
 import QuestionCard from './question-card'
 import QuestionnairePreview from './questionnaire-preview'
 import Configuration from './research-configuration'
-import { configurationIssues, EMPTY_CONFIGURATION, parseConfiguration } from '@/lib/research-configuration'
+import { configurationFieldIssues, configurationIssues, defaultEndsAt, EMPTY_CONFIGURATION, parseConfiguration } from '@/lib/research-configuration'
+import AiProgress, { GENERATION_PROGRESS, REVIEW_PROGRESS } from '@/components/ai-progress'
+import { useConfirm } from '@/components/confirm-dialog'
 import ui from '@/components/forms.module.css'
 import css from './workspace.module.css'
 
@@ -30,6 +32,9 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
   const [conflict, setConflict] = useState(false)
   const [undo, setUndo] = useState<Question[] | null>(null)
   const [previewKey, setPreviewKey] = useState(0)
+  // Só mostra os erros de data depois da primeira tentativa de avançar, e some conforme a pessoa corrige.
+  const [configAttempt, setConfigAttempt] = useState(false)
+  const [confirm, confirmDialog] = useConfirm()
   const preview = useRef<HTMLDialogElement>(null)
   const current = useRef(draft)
   const lastSaved = useRef(JSON.stringify(initial))
@@ -126,15 +131,25 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     if (issues.length) { setError(issues.join(' ')); return }
     setTransitioning(true)
     try {
-      if (await persist({ ...draft, step: 'configuracao' })) {
-        setDraft(previous => ({ ...previous, step: 'configuracao' }))
+      // Quem ainda não escolheu o encerramento recebe uma sugestão (14 dias), que pode ser ajustada.
+      const configuration = draft.configuration.endsAt ? draft.configuration : { ...draft.configuration, endsAt: defaultEndsAt() }
+      if (await persist({ ...draft, configuration, step: 'configuracao' })) {
+        setDraft(previous => ({ ...previous, configuration: previous.configuration.endsAt ? previous.configuration : configuration, step: 'configuracao' }))
         setNotice('Questionário salvo. Agora defina o período e a meta da pesquisa.')
       }
     } finally { setTransitioning(false) }
   }
+  // Erros de data aparecem junto dos campos; devolve true se houver algum e leva o foco ao primeiro.
+  function configurationHasProblems(): boolean {
+    const fields = configurationFieldIssues(draft.configuration)
+    if (!fields.startsAt && !fields.endsAt) return false
+    setConfigAttempt(true)
+    setError('Confira os campos destacados.')
+    window.setTimeout(() => document.getElementById(fields.startsAt ? 'startsAt' : 'endsAt')?.focus(), 0)
+    return true
+  }
   async function finishConfiguration() {
-    const issues = configurationIssues(draft.configuration)
-    if (issues.length) { setError(issues.join(' ')); return }
+    if (configurationHasProblems()) return
     setTransitioning(true)
     try {
       if (await persist(current.current, true)) setNotice('Configuração salva na sua conta. Você pode sair e retomar depois. A pesquisa ainda não foi publicada.')
@@ -142,8 +157,11 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
   }
   async function reviewPublication() {
     if (!publicationAvailable) { setError('Aplique a migração de publicação e respostas no Supabase para liberar esta etapa.'); return }
-    const issues = [...briefIssues(draft.brief, draft.objective), ...questionnaireErrors(draft.questions), ...configurationIssues(draft.configuration)]
+    const issues = [...briefIssues(draft.brief, draft.objective), ...questionnaireErrors(draft.questions)]
     if (issues.length) { setError(issues.join(' ')); return }
+    // Vindo de outra etapa sem período definido, leva a pessoa à configuração (já com a sugestão de encerramento).
+    if (draft.step !== 'configuracao' && configurationIssues(draft.configuration).length) { await configure(); return }
+    if (configurationHasProblems()) return
     setTransitioning(true)
     try {
       if (await persist({ ...current.current, step: 'configuracao' }, true)) {
@@ -153,7 +171,11 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     } finally { setTransitioning(false) }
   }
   async function generate() {
-    if (draft.questions.length && !window.confirm('Gerar uma nova versão substituirá as perguntas atuais. Deseja continuar?')) return
+    if (draft.questions.length && !await confirm({
+      title: 'Gerar uma nova versão?',
+      message: 'As perguntas atuais serão substituídas pelas que a IA gerar. Logo depois você poderá desfazer a alteração.',
+      confirmLabel: 'Gerar nova versão',
+    })) return
     setGenerating(true); setError(''); setNotice('')
     try {
       if (!await persist()) return
@@ -189,13 +211,17 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
   }
   const issues = questionnaireErrors(draft.questions)
   const warnings = reviewQuestionnaire(draft.questions)
-  function briefField(key: keyof typeof BRIEF_LIMITS, label: string, multiline = false, required = false) {
+  function briefField(key: keyof typeof BRIEF_LIMITS, label: string, multiline = false, required = false, extra?: React.ReactNode) {
     return <div className={ui.field}>
       <label className={ui.label} htmlFor={key}>{label}{required ? ' *' : ' (opcional)'}</label>
       {multiline ? <textarea id={key} className={ui.control} maxLength={BRIEF_LIMITS[key]} rows={3} value={draft.brief[key]} onChange={event => brief(key, event.target.value)} />
         : <input id={key} className={ui.control} maxLength={BRIEF_LIMITS[key]} value={draft.brief[key]} onChange={event => brief(key, event.target.value)} />}
+      {extra}
     </div>
   }
+  // Com o nome em branco, oferece um nome pronto (tipo + empresa); só entra se a pessoa clicar.
+  const suggestedName = suggestResearchName(draft.type, draft.brief.company, BRIEF_LIMITS.name)
+  const nameSuggestion = !draft.brief.name.trim() && <button type="button" className={ui.suggest} onClick={() => brief('name', suggestedName)}>Usar sugestão: “{suggestedName}”</button>
 
   return <div className={ui.editor}>
     <ol className={css.steps} aria-label="Etapas da pesquisa">
@@ -223,7 +249,7 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
     {draft.step === 'rascunho' ? <div className={ui.card}>
       <div className={ui.form}>
         <p className={ui.hint}>Os campos com * são necessários para criar o questionário.</p>
-        {briefField('name', 'Nome da pesquisa', false, true)}
+        {briefField('name', 'Nome da pesquisa', false, true, nameSuggestion)}
         <div className={ui.field}><label className={ui.label} htmlFor="type">Tipo de pesquisa</label>
           <select id="type" className={ui.control} value={draft.type} onChange={event => change({ type: event.target.value })}>{RESEARCH_TYPES.map(type => <option key={type}>{type}</option>)}</select>
         </div>
@@ -237,9 +263,10 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
         </div>
         {briefField('context', 'Informações importantes sobre o negócio', true)}
         {briefField('decisions', 'Quais decisões os resultados vão ajudar a tomar?', true)}
-        <div className={ui.actions}><button type="button" disabled={saving} className={ui.primary} onClick={next}>Salvar e criar questionário →</button></div>
+        <div className={ui.actions}><button type="button" disabled={saving} className={ui.primary} onClick={next}>{transitioning ? 'Salvando…' : 'Salvar e criar questionário →'}</button></div>
       </div>
     </div> : draft.step === 'configuracao' ? <Configuration value={draft.configuration} target={draft.brief.target} name={draft.brief.name} questionCount={draft.questions.length} saving={saving}
+      errors={configAttempt ? configurationFieldIssues(draft.configuration) : {}}
       onChange={configuration => change({ configuration })} onTarget={value => brief('target', value)} onBack={next} onSave={finishConfiguration} onContinue={reviewPublication} publicationAvailable={publicationAvailable} /> : <>
       <div className={css.toolbar}>
         <span className={ui.hint}>{draft.questions.length} de 30 perguntas · {draft.questions.filter(q => q.required).length} obrigatórias</span>
@@ -250,11 +277,16 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
         <p className={ui.hint}>{aiAvailable ? 'Ao gerar, o objetivo e as informações da pesquisa serão enviados à IA para sugerir perguntas.' : 'A geração por IA ainda não está habilitada. Use o modelo inicial ou crie suas próprias perguntas.'}</p>
         <div className={css.actions}>
           <button type="button" className={ui.primary} disabled={!aiAvailable || saving || generating} onClick={generate}>{generating ? 'Criando perguntas…' : 'Gerar questionário com IA'}</button>
-          <button type="button" className={css.outline} onClick={() => {
-            if (draft.questions.length && !window.confirm('Substituir as perguntas atuais pelo modelo inicial?')) return
+          <button type="button" className={css.outline} onClick={async () => {
+            if (draft.questions.length && !await confirm({
+              title: 'Usar o modelo inicial?',
+              message: 'As perguntas atuais serão substituídas pelo modelo de satisfação. Logo depois você poderá desfazer a alteração.',
+              confirmLabel: 'Usar o modelo',
+            })) return
             setUndo(draft.questions); questions(starterQuestions(createDraftId)); setNotice('Modelo inicial de satisfação aplicado. Adapte-o ao seu objetivo; este modelo não foi gerado por IA.')
           }}>Usar modelo de satisfação</button>
         </div>
+        {generating && <AiProgress plan={GENERATION_PROGRESS} />}
       </div>
       {undo && <div className={css.toolbar}><span className={ui.hint}>A última alteração na lista pode ser desfeita.</span><button type="button" className={ui.secondary} onClick={() => { questions(undo); setUndo(null) }}>Desfazer</button></div>}
       {!draft.questions.length && <div className={css.empty}><h2>Vamos fazer as perguntas certas?</h2><p>Use uma sugestão inicial ou adicione a primeira pergunta abaixo.</p></div>}
@@ -266,7 +298,7 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
       />)}</div>
       <div className={css.toolbar}>
         <button type="button" className={css.outline} disabled={draft.questions.length >= 30} onClick={() => questions([...draft.questions, { id: createDraftId(), title: '', type: 'single', required: true, options: ['', ''] }])}>+ Adicionar pergunta</button>
-        <button type="button" className={ui.primary} disabled={saving || !configurationAvailable} onClick={configure}>Salvar e continuar →</button>
+        <button type="button" className={ui.primary} disabled={saving || !configurationAvailable} onClick={configure}>{transitioning ? 'Salvando…' : 'Salvar e continuar →'}</button>
       </div>
       <div className={ui.card}>
         <p className={ui.label}>Revisão do analista sênior</p>
@@ -274,6 +306,7 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
         <div className={css.actions}>
           <button type="button" className={ui.primary} disabled={!aiAvailable || saving || reviewing || !draft.questions.length || !!issues.length} onClick={reviewWithAI}>{reviewing ? 'Revisando perguntas…' : 'Revisar com IA'}</button>
         </div>
+        {reviewing && <AiProgress plan={REVIEW_PROGRESS} />}
       </div>
       {review && <aside className={css.alerts} aria-label="Resultado da revisão por IA">
         <h3>Revisão do analista sênior</h3>
@@ -297,5 +330,6 @@ export default function ResearchEditor({ initial, userId, aiAvailable, configura
       <div className={css.previewHeader}><h2 id="preview-title">Pré-visualização</h2><button type="button" className={css.outline} onClick={() => preview.current?.close()}>Fechar</button></div>
       <QuestionnairePreview key={previewKey} name={draft.brief.name} questions={draft.questions} />
     </dialog>
+    {confirmDialog}
   </div>
 }

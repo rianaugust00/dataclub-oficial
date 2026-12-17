@@ -16,6 +16,13 @@ export function createDraftId(cryptoApi: Pick<Crypto, 'getRandomValues'> & Parti
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
+// Sugestão de nome para a pesquisa, a partir do tipo e (se houver) da empresa. A pessoa escolhe se usa.
+export function suggestResearchName(type: string, company = '', maxLength = 160): string {
+  const base = type === 'Personalizada' ? 'Nova pesquisa' : 'Pesquisa de ' + type.toLocaleLowerCase('pt-BR')
+  const name = company.trim() ? base + ' · ' + company.trim() : base
+  return name.slice(0, maxLength)
+}
+
 export function saveLocalDraft(
   input: { type: string; objective: string },
   storage: Pick<Storage, 'getItem' | 'setItem'>,

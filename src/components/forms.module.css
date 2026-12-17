@@ -343,3 +343,34 @@ select.control { appearance: auto; }
   .actions .primary { width: 100%; }
   .cardTop { flex-direction: column; gap: 8px; }
 }
+
+/* ── Diálogo de confirmação ───────────────────────────────────────── */
+.dialog {
+  width: min(460px, calc(100% - 32px));
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--ink);
+}
+.dialog::backdrop { background: var(--scrim); }
+.dialogBody { display: grid; gap: 12px; padding: 28px; }
+.dialogBody h2 { font-size: 1.375rem; font-weight: 600; line-height: 1.2; }
+.dialogBody p { color: var(--ink-2); line-height: 1.65; }
+.dialogActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.primaryDanger { background: var(--pen); }
+.primaryDanger:hover:not(:disabled) { background: color-mix(in oklch, var(--pen) 82%, black); }
+
+/* ── Espera da IA ─────────────────────────────────────────────────── */
+.progress { display: grid; gap: 6px; margin-top: 18px; padding: 16px 18px; border-radius: var(--radius-field); background: var(--brand-soft); }
+.progressStep { color: var(--ink); font-weight: 700; }
+.progressBar { position: relative; display: block; height: 4px; overflow: hidden; border-radius: 999px; background: color-mix(in oklch, var(--brand) 18%, transparent); }
+.progressBar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--brand); animation: progress-slide 1.6s var(--ease) infinite; }
+@keyframes progress-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .progressBar::after { width: 100%; animation: none; opacity: .5; } }
+
+/* ── Erro junto do campo ──────────────────────────────────────────── */
+.fieldError { color: var(--pen); font-size: 0.875rem; font-weight: 500; line-height: 1.5; }
+.suggest { justify-self: start; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--mark); color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; text-align: left; }
+.suggest:hover { background: color-mix(in oklch, var(--mark) 80%, white); }

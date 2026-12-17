@@ -1,11 +1,12 @@
 "use client";
 import Link from 'next/link'
-import type { ResearchConfiguration } from '@/lib/research-configuration'
+import { DEFAULT_COLLECTION_DAYS, type ConfigurationFieldIssues, type ResearchConfiguration } from '@/lib/research-configuration'
 import ui from '@/components/forms.module.css'
 import css from './workspace.module.css'
 
-export default function Configuration({ value, target, name, questionCount, saving, onChange, onTarget, onBack, onSave, onContinue, publicationAvailable }: {
+export default function Configuration({ value, target, name, questionCount, saving, errors, onChange, onTarget, onBack, onSave, onContinue, publicationAvailable }: {
   value: ResearchConfiguration; target: number | null; name: string; questionCount: number; saving: boolean
+  errors: ConfigurationFieldIssues
   onChange: (value: ResearchConfiguration) => void; onTarget: (value: number | null) => void
   onBack: () => void; onSave: () => void
   onContinue: () => void; publicationAvailable: boolean
@@ -33,11 +34,14 @@ export default function Configuration({ value, target, name, questionCount, savi
         <div className={css.configurationDates}>
           {scheduled && <div className={ui.field}>
             <label htmlFor="startsAt" className={ui.label}>Data e horário de início *</label>
-            <input id="startsAt" type="datetime-local" className={ui.control} aria-describedby="configuration-timezone" value={value.startsAt} onChange={event => onChange({ ...value, startsAt: event.target.value })} />
+            <input id="startsAt" type="datetime-local" className={ui.control} aria-invalid={!!errors.startsAt} aria-describedby={(errors.startsAt ? 'startsAt-error ' : '') + 'configuration-timezone'} value={value.startsAt} onChange={event => onChange({ ...value, startsAt: event.target.value })} />
+            {errors.startsAt && <p id="startsAt-error" className={ui.fieldError}>{errors.startsAt}</p>}
           </div>}
           <div className={ui.field}>
             <label htmlFor="endsAt" className={ui.label}>Data e horário de encerramento *</label>
-            <input id="endsAt" type="datetime-local" className={ui.control} aria-describedby="configuration-timezone" value={value.endsAt} min={scheduled && value.startsAt ? value.startsAt : undefined} onChange={event => onChange({ ...value, endsAt: event.target.value })} />
+            <input id="endsAt" type="datetime-local" className={ui.control} aria-invalid={!!errors.endsAt} aria-describedby={(errors.endsAt ? 'endsAt-error ' : '') + 'endsAt-hint configuration-timezone'} value={value.endsAt} min={scheduled && value.startsAt ? value.startsAt : undefined} onChange={event => onChange({ ...value, endsAt: event.target.value })} />
+            {errors.endsAt && <p id="endsAt-error" className={ui.fieldError}>{errors.endsAt}</p>}
+            <p id="endsAt-hint" className={ui.hint}>Sugerimos {DEFAULT_COLLECTION_DAYS} dias de coleta. Ajuste como preferir.</p>
           </div>
         </div>
         <p id="configuration-timezone" className={css.timezoneNote}>Horário de Brasília · UTC−03:00 <span>Campos com * são obrigatórios.</span></p>

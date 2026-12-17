@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { formatResearchDate } from '@/lib/publication'
 import type { AnalysisReport, Evidence, AnalysisCoverage } from '@/lib/research-analysis'
+import AiProgress, { ANALYSIS_PROGRESS } from '@/components/ai-progress'
 import ui from '@/components/forms.module.css'
 import css from '../workspace.module.css'
 
@@ -70,7 +71,7 @@ export default function AnalysisPanel({id,initial,available,hasResponses,aiAvail
           } catch {setError('A conexão foi interrompida. Atualize a página para consultar o resultado antes de tentar novamente.')}
           finally {setPending(false)}
         }}>{waiting?'Analisando respostas…':'Gerar análise com IA'}</button>
-        {waiting && <p role="status" className={ui.hint}>Estamos preparando a análise e salvando o resultado. Você pode voltar a esta página para acompanhar.</p>}
+        {waiting && <><AiProgress plan={ANALYSIS_PROGRESS} since={analysis?.status==='gerando'?Date.parse(analysis.started_at):undefined} /><p className={ui.hint}>O resultado é salvo na sua conta. Você pode sair desta página e voltar depois para ver a análise.</p></>}
         {!aiAvailable && <p className={ui.hint}>Configure a chave da Anthropic (ANTHROPIC_API_KEY) no servidor para gerar a análise.</p>}
       </>}
       {error && <p role="alert" className={ui.feedback+' '+ui.error}>{error}</p>}
