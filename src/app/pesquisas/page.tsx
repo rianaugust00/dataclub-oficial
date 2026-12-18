@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/session'
 import { logServerError } from '@/lib/errors'
 import { collectionState, COLLECTION_LABELS } from '@/lib/publication'
 import ui from '@/components/forms.module.css'
@@ -10,7 +11,7 @@ const STEP_LABELS: Record<string, string> = { configuracao: 'Configuração', qu
 
 export default async function ResearchPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getSessionUser()
   if (!user) redirect('/login')
   const { data, error } = await supabase.from('pesquisas').select('*')
     .eq('usuario_id', user.id).order('criado_em', { ascending: false })

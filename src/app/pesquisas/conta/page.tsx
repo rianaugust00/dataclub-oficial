@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/session'
 import { collectionState } from '@/lib/publication'
 import { logServerError } from '@/lib/errors'
 import ui from '@/components/forms.module.css'
@@ -10,7 +11,7 @@ export const metadata = { title: 'Minha conta | DataClub' }
 
 export default async function AccountPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getSessionUser()
   if (!user) redirect('/login?next=' + encodeURIComponent('/pesquisas/conta'))
   const { data, error } = await supabase.from('pesquisas').select('publicada_em,encerrada_em,inicio_em,fim_em').eq('usuario_id', user.id)
   if (error) logServerError('pagina.conta', error)

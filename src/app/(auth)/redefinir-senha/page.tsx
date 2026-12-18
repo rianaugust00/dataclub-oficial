@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/session'
 import Logo from '@/components/logo'
 import NewPasswordForm from './new-password-form'
 import ui from '@/components/forms.module.css'
@@ -8,8 +8,7 @@ export const metadata = { title: 'Nova senha | DataClub' }
 
 // Destino do link de recuperação (que já chega com a sessão aberta) e de "Alterar senha" em Minha conta.
 export default async function NewPasswordPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getSessionUser()
   if (!user) redirect('/login?next=%2Fredefinir-senha')
   return <main className={ui.authPage}>
     <div className={ui.authContainer}>

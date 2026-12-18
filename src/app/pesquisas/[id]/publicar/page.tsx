@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/session'
 import { UUID_PATTERN } from '@/lib/research-draft'
 import { logServerError } from '@/lib/errors'
 import { parseQuestions, questionnaireErrors, TYPE_LABELS } from '@/lib/questionnaire'
@@ -14,7 +15,7 @@ export default async function PublishPage({ params }: { params: Promise<{ id: st
   const { id } = await params
   if (!UUID_PATTERN.test(id)) notFound()
   const client = await createClient()
-  const { data: { user } } = await client.auth.getUser()
+  const user = await getSessionUser()
   if (!user) redirect('/login')
   const { data, error } = await client.from('pesquisas').select('*').eq('id', id).eq('usuario_id', user.id).maybeSingle()
   if (error) { logServerError('pagina.publicar', error, { pesquisa: id }); return <p role="alert">Não foi possível carregar a revisão. Atualize a página.</p> }

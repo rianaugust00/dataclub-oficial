@@ -1,5 +1,6 @@
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/session'
 import { UUID_PATTERN } from '@/lib/research-draft'
 import { logServerError } from '@/lib/errors'
 import ResearchEditor from './research-editor'
@@ -9,7 +10,7 @@ import { EMPTY_CONFIGURATION, rewardFromRow, startModeFromDb, toConfigurationTim
 
 export default async function ResearchDetail({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getSessionUser()
   if (!user) redirect('/login')
   const { id } = await params
   if (!UUID_PATTERN.test(id)) notFound()
