@@ -1,0 +1,8 @@
+/* Esqueleto de carregamento das telas logadas. Tokens em src/styles/tokens.css. */
+.wrap { display: grid; gap: 20px; max-width: 720px; margin: 0 auto; }
+.title, .line, .card { border-radius: var(--radius-field); background: var(--surface); animation: pulse 1.4s ease-in-out infinite; }
+.title { width: 55%; height: 34px; }
+.line { width: 80%; height: 16px; }
+.card { height: 120px; border-radius: var(--radius); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .title, .line, .card { animation: none; } }

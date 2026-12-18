@@ -1,8 +1,10 @@
 import type { Question } from './questionnaire'
+import { dbErrorCode, type ErrorLike } from './errors'
 
 export type Answers = Record<string, string | number | string[]>
 export type ResearchResults = { total: number; questions: Record<string, { answered: number; counts: { label: string; count: number }[] }> }
-export type PublicResearch = { name: string; state: 'active' | 'scheduled' | 'closed'; startsAt: string; endsAt: string; questions: Question[] }
+export type PublicReward = { name: string; description: string; place: string; validUntil: string; rules: string; available: boolean }
+export type PublicResearch = { name: string; state: 'active' | 'scheduled' | 'closed'; startsAt: string; endsAt: string; questions: Question[]; reward?: PublicReward }
 
 export function collectionState(research: { publicada_em?: string | null; encerrada_em?: string | null; inicio_em?: string | null; fim_em?: string | null }, now = Date.now()) {
   if (!research.publicada_em) return 'draft'
@@ -13,6 +15,11 @@ export function collectionState(research: { publicada_em?: string | null; encerr
 export const COLLECTION_LABELS = { draft: 'Em preparação', active: 'Em andamento', scheduled: 'Agendada', closed: 'Encerrada' }
 export function formatResearchDate(value: string | null) {
   return value ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(value)) : 'Após a publicação'
+}
+
+// Data sem horário (AAAA-MM-DD), escrita sem passar por fuso.
+export function formatDay(value: string) {
+  return value ? value.split('-').reverse().join('/') : 'a definir'
 }
 
 export function answerIssues(questions: Question[], answers: Answers): string[] {
@@ -31,10 +38,13 @@ export function answerIssues(questions: Question[], answers: Answers): string[] 
   return issues
 }
 
-export function publicationError(message: string): string {
-  if (message.includes('stale_revision')) return 'A pesquisa mudou desde a revisão. Atualize a página e confira novamente antes de publicar.'
-  if (message.includes('invalid_publication')) return 'Confira as perguntas, o público e o período. As datas precisam estar no futuro.'
-  if (message.includes('published_locked')) return 'Esta pesquisa já foi publicada e não pode ser editada.'
-  if (message.includes('not_authorized')) return 'Não foi possível acessar esta pesquisa. Entre novamente na sua conta.'
-  return 'Não foi possível concluir agora. Tente novamente.'
+// Retorna null quando o erro não é uma regra conhecida: quem chama registra o erro e mostra a mensagem genérica.
+export function publicationError(error: ErrorLike): string | null {
+  switch (dbErrorCode(error)) {
+    case 'stale_revision': return 'A pesquisa mudou desde a revisão. Atualize a página e confira novamente antes de publicar.'
+    case 'invalid_publication': return 'Confira as perguntas, o público, o período e a recompensa. As datas precisam estar no futuro.'
+    case 'published_locked': return 'Esta pesquisa já foi publicada e não pode ser editada.'
+    case 'not_authorized': return 'Não foi possível acessar esta pesquisa. Entre novamente na sua conta.'
+    default: return null
+  }
 }

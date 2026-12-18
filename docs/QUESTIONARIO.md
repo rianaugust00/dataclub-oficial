@@ -22,6 +22,23 @@ Sem chave, o editor, o modelo inicial de satisfação e a prévia funcionam. A g
 
 A geração, a revisão e a análise de resultados usam um analista especializado no tipo escolhido (Satisfação, Mercado, Clientes, Produto, Evento, Marca, Colaboradores). Pesquisas do tipo Personalizada usam um analista genérico. Os perfis ficam em `src/lib/analysts.ts`; cada um define como criar, como revisar e como analisar aquele tipo de pesquisa. Para ajustar a metodologia de um tipo, edite apenas esse arquivo; os testes em `tests/analysts.test.mjs` conferem que todos os tipos têm perfil e que nenhum pede recursos que o produto não oferece (como NPS de 0 a 10).
 
+## Entrevista antes de criar
+
+Na etapa de questionário, **Fazer entrevista e gerar** pede ao analista do tipo de 3 a 5 perguntas sobre o negócio, com base no que já foi preenchido. A tela mostra uma por vez, com sugestões de resposta; qualquer pergunta pode ser pulada. As respostas seguem junto na geração do questionário. **Gerar sem entrevista** mantém o caminho direto.
+
+- As perguntas são preparadas todas de uma vez: não mudam conforme as respostas. A entrevista conta como um uso de geração no limite por hora, e a criação do questionário conta outro.
+- As respostas não são gravadas na conta; ficam só na tela, até recarregar a página.
+- Código: `src/lib/interview-ai.ts`, `src/lib/interview.ts`, rota `/api/pesquisas/[id]/entrevista` e testes em `tests/interview.test.mjs`.
+
+## Entrevista antes de criar
+
+Na etapa de questionário, **Fazer entrevista e gerar** envia o que está preenchido ao Claude, que devolve de 3 a 5 perguntas sobre o negócio, com o motivo de cada uma e sugestões de resposta. A tela mostra uma por vez; dá para pular, voltar e criar o questionário antes do fim. As respostas entram na geração junto com o briefing. **Gerar sem entrevista** continua disponível.
+
+- As perguntas saem de uma única chamada: não mudam conforme as respostas anteriores.
+- A entrevista conta como um uso no limite por hora (registrada em `usos_ia` como `geracao`); gerar o questionário conta como outro.
+- As respostas não são salvas na conta: ficam na tela e se perdem ao recarregar a página.
+- Código: `src/lib/interview.ts`, `src/lib/interview-ai.ts` e a rota `/api/pesquisas/[id]/entrevista`. Não exige migração.
+
 ## Revisão do questionário por IA
 
 Na etapa de questionário, **Revisar com IA** envia o objetivo, o público, as decisões e as perguntas ao Claude. O analista do tipo devolve um resumo, os problemas por pergunta (com gravidade, correção e, quando faz sentido, uma nova redação que você aplica com um clique) e as lacunas em relação ao objetivo. Nada é alterado sem você aplicar. A revisão por IA, a geração e a análise compartilham o limite de 10 usos por hora por conta.

@@ -15,6 +15,12 @@ A integração usa a `ANTHROPIC_API_KEY` configurada no servidor. O modelo segue
 5. Clique em **Gerar análise com IA**. Confira resumo, achados, temas, hipóteses de ação, evidências e limitações.
 6. Atualize a página: a análise salva deve reaparecer sem uma nova geração.
 
+## Relatório em PDF
+
+Com a coleta encerrada, o botão **Relatório em PDF** (em Resultados) abre o relatório e já chama o diálogo de impressão do navegador: escolha **Salvar como PDF** como destino. Se a análise por IA ainda não foi gerada, o relatório abre sem imprimir e avisa que o PDF sairia incompleto. O botão **Baixar PDF** da própria página repete o diálogo.
+
+O documento sai em A4, com rodapé numerado, e traz tudo o que a tela mostra: capa com os números da coleta, **resumo executivo** (primeiro), 1. objetivo e contexto, 2. metodologia, 3. indicadores por pergunta (tabelas com barras), 4. principais achados, 5. temas das respostas abertas, 6. sugestões de ação (hipóteses a testar) e 7. limitações e cuidados, com a cobertura dos textos e o aviso de conteúdo gerado por IA. Achados, temas e sugestões listam as evidências que os sustentam. Os comentários originais não são reproduzidos. A análise vem da versão já salva (sem nova chamada à IA).
+
 ## Comportamento e limites
 
 - Somente o dono acessa resultados e análises. A geração exige pesquisa encerrada e pelo menos uma resposta.
@@ -25,7 +31,7 @@ A integração usa a `ANTHROPIC_API_KEY` configurada no servidor. O modelo segue
 - A análise pronta é reutilizada. Esta versão não oferece regeneração ou alteração posterior das opções. Chamadas simultâneas não iniciam outra geração; tentativas interrompidas podem ser refeitas após três minutos.
 - Geração de questionários e análises compartilham o limite de dez tentativas por hora por usuário. Falhas podem consumir uma tentativa e custos do provedor.
 - A tabela tem leitura restrita por RLS, sem escrita direta pelo cliente. Funções verificam dono e identificador da execução. Excluir uma pesquisa encerrada remove também sua análise.
-- Não inclui PDF, pagamento ou treinamento de modelo.
+- Não inclui pagamento nem treinamento de modelo.
 
 ## Validação
 

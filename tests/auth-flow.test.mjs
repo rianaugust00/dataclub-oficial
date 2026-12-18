@@ -15,6 +15,7 @@ test('auth redirects reject external URLs, encoded paths and arrays', () => {
   }
   assert.equal(safeAuthNext('/pesquisas/continuar'), '/pesquisas/continuar')
   assert.equal(safeAuthNext('/pesquisas/nova'), '/pesquisas/nova')
+  assert.equal(safeAuthNext('/pesquisas/conta'), '/pesquisas/conta')
 })
 
 test('draft validation preserves ID for safe retries and normalizes the objective', () => {

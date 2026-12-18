@@ -1,15 +1,16 @@
 "use client";
 import Link from 'next/link'
-import { DEFAULT_COLLECTION_DAYS, type ConfigurationFieldIssues, type ResearchConfiguration } from '@/lib/research-configuration'
+import { DEFAULT_COLLECTION_DAYS, REWARD_LABELS, type ConfigurationFieldIssues, type ResearchConfiguration } from '@/lib/research-configuration'
+import RewardFields from './reward-fields'
 import ui from '@/components/forms.module.css'
 import css from './workspace.module.css'
 
-export default function Configuration({ value, target, name, questionCount, saving, errors, onChange, onTarget, onBack, onSave, onContinue, publicationAvailable }: {
+export default function Configuration({ value, target, name, questionCount, saving, errors, onChange, onTarget, onBack, onSave, onContinue, publicationAvailable, rewardsAvailable }: {
   value: ResearchConfiguration; target: number | null; name: string; questionCount: number; saving: boolean
   errors: ConfigurationFieldIssues
   onChange: (value: ResearchConfiguration) => void; onTarget: (value: number | null) => void
   onBack: () => void; onSave: () => void
-  onContinue: () => void; publicationAvailable: boolean
+  onContinue: () => void; publicationAvailable: boolean; rewardsAvailable: boolean
 }) {
   const scheduled = value.startMode === 'scheduled'
   const format = (date: string) => date ? date.slice(0, 10).split('-').reverse().join('/') + ' às ' + date.slice(11) : 'A definir'
@@ -62,12 +63,11 @@ export default function Configuration({ value, target, name, questionCount, savi
       <section className={css.configurationCard} aria-labelledby="reward-title">
         <header className={css.configurationSectionHeader}>
           <span className={css.sectionNumber} aria-hidden="true">03</span>
-          <div><h2 id="reward-title" className={css.sectionTitle}>Participação</h2>
-          <p className={css.sectionDescription}>Como as pessoas vão contribuir.</p></div>
+          <div><h2 id="reward-title" className={css.sectionTitle}>Recompensa</h2>
+          <p className={css.sectionDescription}>Você quer oferecer algo a quem responder?</p></div>
         </header>
-        <span className={css.configurationBadge}>Sem recompensa</span>
-        <p className={css.participationCopy}>As pessoas participam voluntariamente, sem receber cupons ou descontos.</p>
-        <p className={ui.hint}>A opção de oferecer recompensas estará disponível em uma próxima etapa.</p>
+        {rewardsAvailable ? <RewardFields value={value} errors={errors} onChange={onChange} />
+          : <p className={css.participationCopy}>As pessoas participam voluntariamente. A opção de recompensa está temporariamente indisponível.</p>}
       </section>
       </div>
     <aside className={css.configurationSummary} aria-labelledby="summary-title">
@@ -81,7 +81,7 @@ export default function Configuration({ value, target, name, questionCount, savi
         <div><dt>Início</dt><dd>{scheduled ? format(value.startsAt) : 'Após a publicação'}</dd></div>
         <div><dt>Encerramento</dt><dd>{format(value.endsAt)}</dd></div>
         <div><dt>Meta</dt><dd>{target === null ? 'Sem meta definida' : target.toLocaleString('pt-BR') + ' respostas'}</dd></div>
-        <div><dt>Recompensa</dt><dd>Sem recompensa</dd></div>
+        <div><dt>Recompensa</dt><dd>{value.reward === 'none' ? 'Sem recompensa' : value.rewardDetails?.name.trim() || REWARD_LABELS[value.reward]}</dd></div>
       </dl>
       <p className={css.publicationNote}>Salvar mantém sua pesquisa em preparação. Na próxima etapa, revise as informações antes de publicar e gerar o link.</p>
     </aside>
@@ -91,7 +91,7 @@ export default function Configuration({ value, target, name, questionCount, savi
         <button type="button" className={css.outline} disabled={saving} onClick={onSave}>Salvar configuração</button>
         <button type="button" className={ui.primary} disabled={saving || !publicationAvailable} onClick={onContinue}>{saving ? 'Salvando…' : 'Revisar e publicar →'}</button>
       </div>
-      {!publicationAvailable && <p className={ui.hint}>Para liberar a publicação, aplique a migração de publicação e respostas no Supabase.</p>}
+      {!publicationAvailable && <p className={ui.hint}>Esta etapa está temporariamente indisponível. Tente novamente mais tarde.</p>}
       <Link href="/pesquisas" className={css.returnLink}>Voltar para minhas pesquisas</Link>
     </footer>
   </div>

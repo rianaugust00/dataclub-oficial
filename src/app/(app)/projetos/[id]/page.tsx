@@ -3,6 +3,9 @@ import { projects, demoMilestones } from '@/modules/projects/demo'
 import { notFound } from 'next/navigation'
 import { Card, Badge } from '@/components/ui'
 
+// Renderiza por requisição, como o resto do site: o nonce do Content-Security-Policy muda a cada página.
+export const dynamic = 'force-dynamic'
+
 const statusLabels: Record<string, string> = {
   ativo: 'Ativo',
   concluido: 'Concluído',

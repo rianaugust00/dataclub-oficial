@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { connection } from 'next/server'
 import { Funnel_Display, Atkinson_Hyperlegible_Next } from 'next/font/google'
 import './globals.css'
 
@@ -26,7 +27,10 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Renderiza cada página na hora: o nonce do Content-Security-Policy muda a cada requisição (ver src/middleware.ts),
+  // e uma página gerada no build teria scripts sem nonce, bloqueados pelo navegador.
+  await connection()
   return (
     <html lang="pt-BR" className={`${display.variable} ${text.variable} h-full antialiased`}>
       <body className="min-h-full">

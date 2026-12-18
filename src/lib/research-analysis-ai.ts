@@ -12,7 +12,8 @@ Temas qualitativos devem referenciar apenas evidências de texto. Se não houver
 Explique limitações: amostra voluntária, sem representatividade demonstrada, sem causalidade; sinalize poucos dados, textos omitidos ou amostrados/truncados quando pertinente.
 Se coverage.isTest=true, diga expressamente que são dados fictícios para teste e não conclusões sobre clientes reais. Mesmo se false, não suponha que os dados foram verificados.
 Não reproduza nomes, documentos, contatos, endereços ou detalhes pessoais identificáveis. Prefira paráfrases. Resuma sem estigmatizar participantes.
-Não afirme que a IA certifica resultados. Não faça análise financeira, médica ou jurídica especializada.`
+Não afirme que a IA certifica resultados. Não faça análise financeira, médica ou jurídica especializada.
+Limites do relatório: resumo com até 2000 caracteres; de 1 a 8 achados; até 6 temas; até 6 recomendações; de 1 a 8 limitações; até 10 evidenceIds em cada item. Priorize o que mais importa para o objetivo.`
 
 const string={type:'string'}
 const references={type:'array',items:{type:'string'},minItems:1,maxItems:10}

@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/session'
+import { logServerError } from '@/lib/errors'
 import { collectionState, COLLECTION_LABELS } from '@/lib/publication'
 import ui from '@/components/forms.module.css'
 import DeleteResearchButton from './delete-research-button'
@@ -9,10 +11,11 @@ const STEP_LABELS: Record<string, string> = { configuracao: 'Configuração', qu
 
 export default async function ResearchPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getSessionUser()
   if (!user) redirect('/login')
   const { data, error } = await supabase.from('pesquisas').select('*')
     .eq('usuario_id', user.id).order('criado_em', { ascending: false })
+  if (error) logServerError('pagina.lista', error)
   return <div>
     <div className={ui.pageHead}>
       <div>
@@ -40,7 +43,7 @@ export default async function ResearchPage() {
             <p className={ui.cardText}>{research.objetivo}</p>
             {research.publicada_em && <p className={ui.cardCta}>Ver respostas →</p>}
           </Link>
-          <DeleteResearchButton userId={user.id} research={{ id: research.id, name, publicada_em: research.publicada_em ?? null, encerrada_em: research.encerrada_em ?? null, inicio_em: research.inicio_em ?? null, fim_em: research.fim_em ?? null }} />
+          <DeleteResearchButton userId={user.id} research={{ id: research.id, name, publicada_em: research.publicada_em ?? null, encerrada_em: research.encerrada_em ?? null, inicio_em: research.inicio_em ?? null, fim_em: research.fim_em ?? null, hasReward: !!research.recompensa && research.recompensa !== 'nenhuma' }} />
         </li>
       })}</ul>}
   </div>

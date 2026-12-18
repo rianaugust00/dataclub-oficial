@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/session'
 import { UUID_PATTERN } from '@/lib/research-draft'
+import { logServerError } from '@/lib/errors'
 import { parseQuestions, TYPE_LABELS } from '@/lib/questionnaire'
-import { collectionState, COLLECTION_LABELS, formatResearchDate, type ResearchResults, type Answers } from '@/lib/publication'
+import { collectionState, COLLECTION_LABELS, formatDay, formatResearchDate, type ResearchResults, type Answers } from '@/lib/publication'
 import CollectionControls from './collection-controls'
 import ui from '@/components/forms.module.css'
 import css from '../workspace.module.css'
@@ -12,20 +14,41 @@ export default async function ResponsesPage({ params, searchParams }: { params: 
   const { id } = await params
   if (!UUID_PATTERN.test(id)) notFound()
   const client = await createClient()
-  const { data: { user } } = await client.auth.getUser()
+  const user = await getSessionUser()
   if (!user) redirect('/login')
-  const { data: research, error } = await client.from('pesquisas').select('*').eq('id', id).eq('usuario_id', user.id).maybeSingle()
+  const rawPage = Number((await searchParams).page || 1)
+  const requestedPage = Number.isSafeInteger(rawPage) ? Math.max(1, rawPage) : 1
+  const fetchRows = (page: number) => client.from('respostas_pesquisa').select('id,criado_em,answers:respostas').eq('pesquisa_id', id)
+    .order('criado_em', { ascending: false }).order('id', { ascending: false }).range((page - 1) * 20, page * 20 - 1)
+  // Pesquisa, totais e a página pedida de respostas não dependem uns dos outros: uma ida ao banco só.
+  const [{ data: research, error }, { data: rawResults, error: resultsError }, firstRows] = await Promise.all([
+    client.from('pesquisas').select('*').eq('id', id).eq('usuario_id', user.id).maybeSingle(),
+    client.rpc('resultados_pesquisa', { p_id: id }),
+    fetchRows(requestedPage),
+  ])
+  if (error) logServerError('pagina.respostas', error, { pesquisa: id })
   if (error) return <p role="alert">Não foi possível carregar a pesquisa. Atualize a página.</p>
   if (!research) notFound()
   if (!research.publicada_em) redirect('/pesquisas/' + id)
-  const { data: rawResults, error: resultsError } = await client.rpc('resultados_pesquisa', { p_id: id })
+  if (resultsError) logServerError('pagina.respostas.totais', resultsError, { pesquisa: id })
   if (resultsError || !rawResults) return <p role="alert">Não foi possível carregar as respostas. Atualize a página.</p>
   const results = rawResults as ResearchResults
-  const rawPage = Number((await searchParams).page || 1)
   const lastPage = Math.max(1, Math.ceil(results.total / 20))
-  const page = Number.isSafeInteger(rawPage) ? Math.max(1, Math.min(lastPage, rawPage)) : 1
-  const { data: rows, error: responseError } = await client.from('respostas_pesquisa').select('id,criado_em,answers:respostas').eq('pesquisa_id', id)
-    .order('criado_em', { ascending: false }).order('id', { ascending: false }).range((page - 1) * 20, page * 20 - 1)
+  const page = Math.min(lastPage, requestedPage)
+  // Sem a migração de recompensas, a coluna não existe e nada é consultado.
+  const hasReward = !!research.recompensa && research.recompensa !== 'nenhuma'
+  let coupons: { quantity: number; delivered: number; used: number } | null = null
+  // Cupons (só se houver recompensa) e, no raro caso de a página pedida passar do fim, as respostas da última página.
+  const [couponResult, rowsResult] = await Promise.all([
+    hasReward ? client.rpc('resumo_cupons', { p_id: id }) : Promise.resolve(null),
+    page === requestedPage ? Promise.resolve(firstRows) : fetchRows(page),
+  ])
+  if (couponResult) {
+    if (couponResult.error) logServerError('pagina.respostas.cupons', couponResult.error, { pesquisa: id })
+    coupons = couponResult.data
+  }
+  const { data: rows, error: responseError } = rowsResult
+  if (responseError) logServerError('pagina.respostas.lista', responseError, { pesquisa: id })
   const questions = parseQuestions(research.perguntas) || []
   const state = collectionState(research)
   const responses = (rows || []) as { id: string; criado_em: string; answers: Answers }[]
@@ -45,7 +68,17 @@ export default async function ResponsesPage({ params, searchParams }: { params: 
       {research.meta_respostas && <div><label htmlFor="response-progress" className={ui.label}>{Math.round(results.total / research.meta_respostas * 100)}% da meta</label><progress id="response-progress" className={css.responseProgress} max={research.meta_respostas} value={Math.min(results.total, research.meta_respostas)} /></div>}
       <p className={ui.hint}>A coleta respeita o período escolhido, mesmo que a meta seja alcançada antes.</p>
     </section>
-    <div className={css.stack}><CollectionControls id={id} token={research.token_publico} closed={state === 'closed'} /></div>
+    <div className={css.stack}><CollectionControls id={id} token={research.token_publico} closed={state === 'closed'} questions={questions.map(q => ({ type: q.type }))} opensAt={state === 'scheduled' ? formatResearchDate(research.inicio_em) : undefined} reward={hasReward && coupons && coupons.delivered < coupons.quantity ? research.recompensa_nome : undefined} /></div>
+    {hasReward && <section className={css.configurationSummary} aria-labelledby="coupons-heading">
+      <h2 id="coupons-heading" className={css.sectionTitle}>Cupons · {research.recompensa_nome}</h2>
+      {coupons ? <dl className={css.summaryList}>
+        <div><dt>Disponíveis</dt><dd>{coupons.quantity - coupons.delivered}</dd></div>
+        <div><dt>Entregues</dt><dd>{coupons.delivered}</dd></div>
+        <div><dt>Utilizados</dt><dd>{coupons.used}</dd></div>
+        <div><dt>Válidos até</dt><dd>{formatDay(research.recompensa_validade)}</dd></div>
+      </dl> : <p role="alert">Não foi possível carregar os cupons.</p>}
+      <div className={css.toolbar}><Link className={css.outline} href="/pesquisas/cupons">Validar um cupom →</Link></div>
+    </section>}
     <nav className={css.toolbar} aria-label="Seções das respostas"><a className={css.returnLink} href="#summary">Resumo por pergunta</a><a className={css.returnLink} href="#individual">Respostas individuais</a></nav>
     {!results.total && <div className={css.empty}><h2>A primeira resposta começa com um convite</h2><p>{state === 'scheduled' ? 'Sua pesquisa está agendada. Compartilhe o link; as respostas serão liberadas no início do período.' : state === 'closed' ? 'Esta pesquisa foi encerrada sem respostas.' : 'Compartilhe o link e use “Atualizar respostas” para acompanhar a participação.'}</p></div>}
     <section id="summary" className={css.stack} aria-labelledby="summary-heading">

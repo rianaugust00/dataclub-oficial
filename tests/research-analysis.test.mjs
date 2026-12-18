@@ -60,3 +60,12 @@ test('invalid provider output and provider failures are rejected, never stored a
   globalThis.__claudeCall=async()=>{throw new Error('provider_error')}
   await assert.rejects(generateResearchAnalysis(input,'test-model','Satisfação'),/provider_error/)
 })
+
+test('excess items and evidence ids are trimmed instead of discarding a paid report',()=>{
+  const evidence=Array.from({length:12},(_,i)=>({id:'t'+(i+1),question:'Comentários',description:'x',kind:'text'}))
+  const finding={title:'Fila',interpretation:'Espera alta.',evidenceIds:['t1','t1',...evidence.map(e=>e.id)]}
+  const parsed=parseAnalysisReport({summary:'Resumo',findings:Array(9).fill(finding),themes:Array(7).fill({theme:'Espera',evidenceIds:['t1']}),
+    recommendations:Array(7).fill({action:'Testar',rationale:'Hipótese',evidenceIds:['t1']}),limitations:Array(9).fill('Amostra pequena.')},evidence)
+  assert.equal(parsed.findings.length,8);assert.equal(parsed.themes.length,6);assert.equal(parsed.recommendations.length,6);assert.equal(parsed.limitations.length,8)
+  assert.equal(parsed.findings[0].evidenceIds.length,10);assert.equal(new Set(parsed.findings[0].evidenceIds).size,10)
+})

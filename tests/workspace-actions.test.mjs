@@ -5,6 +5,7 @@ import ts from 'typescript'
 import * as draft from '../src/lib/research-draft.ts'
 import * as questionnaire from '../src/lib/questionnaire.ts'
 import * as configuration from '../src/lib/research-configuration.ts'
+import * as errors from '../src/lib/errors.ts'
 
 const source = await readFile(new URL('../src/app/pesquisas/workspace-actions.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -14,7 +15,7 @@ function harness({ user = { id: 'owner' }, result = { data: { revisao: 4 }, erro
   const client = { auth: { getUser: async () => ({ data: { user } }) }, from: () => ({ update: value => { writes.push(value); return query } }) }
   const modules = {
     'next/cache': { revalidatePath: () => {} }, '@/lib/supabase/server': { createClient: async () => client },
-    '@/lib/research-draft': draft, '@/lib/questionnaire': questionnaire, '@/lib/research-configuration': configuration,
+    '@/lib/errors': errors, '@/lib/research-draft': draft, '@/lib/questionnaire': questionnaire, '@/lib/research-configuration': configuration,
   }
   const compiledModule = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(name => {
